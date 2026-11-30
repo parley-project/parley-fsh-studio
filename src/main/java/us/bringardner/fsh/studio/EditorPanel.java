@@ -542,15 +542,15 @@ public class EditorPanel extends JPanel {
 	
 	
 
-	/** the find and replace bar across the top of the editor (shown by Edit > Find... and Replace...) */
+	/** the find and replace bar across the top of the editor (shown by Edit > Find and Replace) */
 	private final FindPanel findPanel = new FindPanel(editorPane);
 
-	/** Edit > Find...: the find bar, on this editor. */
+	/** Edit > Find: the find bar, on this editor. */
 	public void showFind() {
 		findPanel.showPanel(false);
 	}
 
-	/** Edit > Replace...: the find bar, with its Replace row open and the cursor in it. */
+	/** Edit > Replace: the find bar, with its Replace row open and the cursor in it. */
 	public void showReplace() {
 		findPanel.showPanel(true);
 	}

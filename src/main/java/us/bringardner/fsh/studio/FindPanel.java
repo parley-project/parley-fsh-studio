@@ -286,7 +286,7 @@ public class FindPanel extends JPanel {
 	}
 
 	/**
-	 * Edit > Find... (or, replace, Edit > Replace...): the bar is shown, with the selection (if it is
+	 * Edit > Find (or, replace, Edit > Replace): the bar is shown, with the selection (if it is
 	 * on one line) to find, and the cursor in the Find (or Replace) box.
 	 */
 	public void showPanel(boolean replace) {
