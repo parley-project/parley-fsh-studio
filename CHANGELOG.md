@@ -2,6 +2,16 @@
 
 ## 1.1.0 (unreleased)
 
+### Changed (2026-11-29: find and replace in a bar across the top of the editor)
+
+- Edit > Find... and Replace... open a find bar across the top of the editor, as Eclipse's does, in place
+  of the Find dialog. Typing in Find selects the first match as you type (red when there is none);
+  Enter and Shift+Enter go to the next and previous match, and Esc closes the bar. The arrow at the left
+  opens the Replace row (Replace, Replace/Find, Replace All); Edit > Replace... opens it too.
+- Case sensitive, Whole word, Regular expression, Wrap search and In selection (the lines that were
+  selected, shown highlighted, as Selected Lines was) are toggles on the bar.
+- The `FindDialog` class is gone; the search is still `TextAreaFind`.
+
 ### Fixed (2026-11-26: a template with a stray $ hung the application)
 
 - A template whose code had a `$` that isn't `$$`, `${name}` or `${|...}` (`echo $HOME`, `$(date)`,

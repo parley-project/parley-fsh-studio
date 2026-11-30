@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Test;
 
 import us.bringardner.fsh.studio.core.TextSearch;
 
-/** The Swing find dialog's search (TextAreaFind): forward and back, replace one and all, Selected Lines. */
+/** The find bar's search (TextAreaFind): forward and back, replace one and all, Selected Lines. */
 public class TestTextAreaFind {
 
 	private static final TextSearch.Options PLAIN = new TextSearch.Options(false, false, false, true);

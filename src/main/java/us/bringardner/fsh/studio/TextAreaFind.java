@@ -25,7 +25,7 @@ import org.fife.ui.rtextarea.RTextArea;
 import us.bringardner.fsh.studio.core.TextSearch;
 
 /**
- * Find and replace in a Swing text area, for FindDialog: the matching is
+ * Find and replace in a Swing text area, for FindPanel: the matching is
  * core.TextSearch's. A match is selected in the text area. A scope (Selected Lines) limits
  * the search to the lines that were selected, and follows the text as it changes (it is shown with
  * a highlight).
@@ -114,7 +114,7 @@ final class TextAreaFind {
 		return text.getDocument().getText(r[0], r[1]-r[0]);
 	}
 
-	/** selects [start, end), shown even while the dialog has the focus */
+	/** selects [start, end), shown even while the find bar has the focus */
 	private void select(int start, int end) {
 		text.select(start, end);
 		text.getCaret().setSelectionVisible(true);
