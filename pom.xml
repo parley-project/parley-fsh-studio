@@ -41,6 +41,18 @@
 	</properties>
 
 	<profiles>
+		<!-- A -SNAPSHOT to Maven Central's snapshot repository: mvn -Psnapshots deploy
+		     (the server "central" in ~/.m2/settings.xml, as for the release profile). -->
+		<profile>
+			<id>snapshots</id>
+			<distributionManagement>
+				<snapshotRepository>
+					<id>central</id>
+					<name>Maven Central snapshots</name>
+					<url>https://central.sonatype.com/repository/maven-snapshots/</url>
+				</snapshotRepository>
+			</distributionManagement>
+		</profile>
 		<!-- Native binary named fshstudio: mvn -Pnative package -->
 		<profile>
 			<id>native</id>
