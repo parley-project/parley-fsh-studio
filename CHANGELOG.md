@@ -2,6 +2,13 @@
 
 ## 1.1.0 (unreleased)
 
+### Changed (2026-12-01: inherits parley-parent)
+
+- The pom inherits parley-parent (the groupId stays `us.bringardner`), so the license, developer, scm and the
+  `snapshots` and `release` profiles come from the parent, and the jar records its commit, project version and build
+  time in `META-INF/parley/build-info/parley-fsh-studio.properties`.
+- The jar's `Automatic-Module-Name` is `us.bringardner.parley.fsh.studio` (it was `us.bringardner.fsh.studio`), the name the parent requires.
+
 ### Changed (2026-11-29: find and replace in a bar across the top of the editor)
 
 - Edit > Find and Replace (they were Find... and Replace...) open a find bar across the top of the editor, as Eclipse's does, in place

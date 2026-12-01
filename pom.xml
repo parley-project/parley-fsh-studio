@@ -3,6 +3,14 @@
 	xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
 	<modelVersion>4.0.0</modelVersion>
 
+	<!-- License, developer, scm, Maven Central profiles and build info come from parley-parent -->
+	<parent>
+		<groupId>us.bringardner.parley</groupId>
+		<artifactId>parley-parent</artifactId>
+		<version>2.0.1-SNAPSHOT</version>
+		<relativePath>../parley-parent/pom.xml</relativePath>
+	</parent>
+
 	<!-- parley-fsh-studio (Fsh Studio): edit, run and debug shell scripts, using fsh as the interpreter -->
 	<groupId>us.bringardner</groupId>
 	<artifactId>parley-fsh-studio</artifactId>
@@ -10,49 +18,16 @@
 	<name>Fsh Studio - editor and debugger for shell scripts</name>
 	<description>Edits, runs and debugs bash/POSIX-style scripts, using fsh (the FileSource Shell)
 		as the interpreter. Formerly us.bringardner:bjl_shell_ide (BjlShellIde).</description>
-	<url>https://github.com/parley-project/parley-fsh-studio</url>
 	<inceptionYear>2004</inceptionYear>
 
-	<licenses>
-		<license>
-			<name>The Apache License, Version 2.0</name>
-			<url>https://www.apache.org/licenses/LICENSE-2.0.txt</url>
-			<distribution>repo</distribution>
-		</license>
-	</licenses>
-	<developers>
-		<developer>
-			<id>tony-bringardner</id>
-			<name>Tony Bringardner</name>
-			<url>https://github.com/tony-bringardner</url>
-		</developer>
-	</developers>
-	<scm>
-		<connection>scm:git:https://github.com/parley-project/parley-fsh-studio.git</connection>
-		<developerConnection>scm:git:ssh://git@github.com/parley-project/parley-fsh-studio.git</developerConnection>
-		<url>https://github.com/parley-project/parley-fsh-studio/tree/master</url>
-	</scm>
 
 	<properties>
-		<project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-		<maven.compiler.release>11</maven.compiler.release>
+		<parley.moduleName>us.bringardner.parley.fsh.studio</parley.moduleName>
 		<fsh.version>2.0.1-SNAPSHOT</fsh.version>
 		<parley.version>2.0.1-SNAPSHOT</parley.version>
 	</properties>
 
 	<profiles>
-		<!-- A -SNAPSHOT to Maven Central's snapshot repository: mvn -Psnapshots deploy
-		     (the server "central" in ~/.m2/settings.xml, as for the release profile). -->
-		<profile>
-			<id>snapshots</id>
-			<distributionManagement>
-				<snapshotRepository>
-					<id>central</id>
-					<name>Maven Central snapshots</name>
-					<url>https://central.sonatype.com/repository/maven-snapshots/</url>
-				</snapshotRepository>
-			</distributionManagement>
-		</profile>
 		<!-- Native binary named fshstudio: mvn -Pnative package -->
 		<profile>
 			<id>native</id>
@@ -172,77 +147,6 @@
 				</dependency>
 			</dependencies>
 		</profile>
-		<!--
-		  Release profile: everything Maven Central needs.
-		    mvn -Prelease clean deploy
-		  Kept out of normal builds so day-to-day work needs no GPG key or Central token.
-		-->
-		<profile>
-			<id>release</id>
-			<build>
-				<plugins>
-					<plugin>
-						<groupId>org.apache.maven.plugins</groupId>
-						<artifactId>maven-source-plugin</artifactId>
-						<version>3.3.1</version>
-						<executions>
-							<execution>
-								<id>attach-sources</id>
-								<goals>
-									<goal>jar-no-fork</goal>
-								</goals>
-							</execution>
-						</executions>
-					</plugin>
-					<plugin>
-						<groupId>org.apache.maven.plugins</groupId>
-						<artifactId>maven-javadoc-plugin</artifactId>
-						<version>3.11.2</version>
-						<configuration>
-							<!-- Lenient so existing code releases cleanly; tighten to all,-missing later -->
-							<doclint>none</doclint>
-							<release>${maven.compiler.release}</release>
-						</configuration>
-						<executions>
-							<execution>
-								<id>attach-javadocs</id>
-								<goals>
-									<goal>jar</goal>
-								</goals>
-							</execution>
-						</executions>
-					</plugin>
-					<plugin>
-						<groupId>org.apache.maven.plugins</groupId>
-						<artifactId>maven-gpg-plugin</artifactId>
-						<version>3.2.7</version>
-						<executions>
-							<execution>
-								<id>sign-artifacts</id>
-								<phase>verify</phase>
-								<goals>
-									<goal>sign</goal>
-								</goals>
-								<!-- Passphrase comes from the MAVEN_GPG_PASSPHRASE environment variable -->
-							</execution>
-						</executions>
-					</plugin>
-					<plugin>
-						<groupId>org.sonatype.central</groupId>
-						<artifactId>central-publishing-maven-plugin</artifactId>
-						<version>0.11.0</version>
-						<extensions>true</extensions>
-						<configuration>
-							<!-- Matches the <server><id> in ~/.m2/settings.xml -->
-							<publishingServerId>central</publishingServerId>
-							<!-- false: you review and click Publish on central.sonatype.com -->
-							<autoPublish>false</autoPublish>
-							<deploymentName>${project.artifactId} ${project.version}</deploymentName>
-						</configuration>
-					</plugin>
-				</plugins>
-			</build>
-		</profile>
 	</profiles>
 
 	<build>
@@ -259,9 +163,6 @@
 				<version>3.4.2</version>
 				<configuration>
 					<archive>
-						<manifestEntries>
-							<Automatic-Module-Name>us.bringardner.fsh.studio</Automatic-Module-Name>
-						</manifestEntries>
 						<manifest>
 							<mainClass>us.bringardner.fsh.studio.FshStudio</mainClass>
 							<addClasspath>true</addClasspath>
@@ -326,14 +227,6 @@
 		</pluginManagement>
 	</build>
 
-	<!-- GitHub Packages -->
-	<distributionManagement>
-		<repository>
-			<id>github</id>
-			<name>parley-project</name>
-			<url>https://maven.pkg.github.com/parley-project/parley-fsh-studio</url>
-		</repository>
-	</distributionManagement>
 
 	<dependencies>
 		<!-- The interpreter. Brings parley-files-ftp/-sftp at run time. -->
