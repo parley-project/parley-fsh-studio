@@ -32,6 +32,7 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.border.EmptyBorder;
 
+import us.bringardner.parley.core.BuildInfo;
 import us.bringardner.parley.brand.ParleyBrand;
 
 /**
@@ -101,6 +102,10 @@ public class AboutWindow extends JFrame {
 		String version = version();
 		if( version != null ) {
 			text.add(label("Version " + version, Font.PLAIN, 13f, ParleyBrand.GOLD));
+		}
+		BuildInfo build = BuildInfo.of("parley-fsh-studio");
+		if( build.isKnown() ) {
+			text.add(label("Build " + build.getDetail(), Font.PLAIN, 11f, ParleyBrand.GOLD_DARK));
 		}
 		text.add(Box.createVerticalStrut(16));
 		text.add(label("<html><div style='width:240px'>" + DESCRIPTION + "</div></html>", Font.PLAIN, 13f, TEXT));
