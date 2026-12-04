@@ -29,7 +29,7 @@ public final class RemoteDebug {
 	/** What to debug on the remote machine. */
 	public enum Mode {
 		/** A script file that is there, launched there (by an adapter that launches scripts). */
-		REMOTE_FILE("A script file on that machine"),
+		REMOTE_FILE("A debugger waiting there for a script"),
 		/** A script started there with fshdb --listen. */
 		ATTACH("A script waiting there for a debugger");
 

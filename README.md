@@ -98,7 +98,7 @@ the machine, the port, and what to debug there:
 
 | | On the other machine | Here |
 |---|---|---|
-| A script file on that machine | A server with no script: `fshdb --serve 0.0.0.0:4711` | Studio sends the script's full path (on that machine) and the server runs it there. The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
+| A debugger waiting there for a script | A server with no script: `fshdb --serve 0.0.0.0:4711` | Studio sends the script's full path (on that machine) and the server runs it there. The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
 | A script waiting there for a debugger | The script itself, already started: `fshdb --listen 0.0.0.0:4711 --suspend script.fsh` (no path in Studio) | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
 
 While the editor shows another machine's script, the window's own script (and its breakpoints)

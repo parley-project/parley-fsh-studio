@@ -5,8 +5,8 @@
 ### Changed (2026-12-04: Debug Remote text)
 
 - Run > Debug Remote... says plainly what to start on the other machine for each choice, with the command and the steps
-  (`fshdb --serve` for "A script file on that machine", `fshdb --listen ... script.fsh` for "A script waiting there"); the
-  README table says the same.
+  (`fshdb --serve` for "A debugger waiting there for a script", `fshdb --listen ... script.fsh` for "A script waiting there for a
+  debugger"); the README table says the same. The first choice was called "A script file on that machine".
 
 ### Added (2026-12-04: restart and log points)
 
