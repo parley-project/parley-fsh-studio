@@ -247,16 +247,11 @@
 			<artifactId>parley-fsh-debug</artifactId>
 			<version>${fsh.version}</version>
 		</dependency>
-		<!-- The Loupe debugging protocol, and fsh's adapter for it (LoupeSession). -->
+		<!-- The Debug Adapter Protocol model (DapSession) -->
 		<dependency>
 			<groupId>us.bringardner.parley</groupId>
-			<artifactId>parley-loupe</artifactId>
+			<artifactId>parley-dap</artifactId>
 			<version>${parley.version}</version>
-		</dependency>
-		<dependency>
-			<groupId>us.bringardner</groupId>
-			<artifactId>parley-fsh-loupe</artifactId>
-			<version>${fsh.version}</version>
 		</dependency>
 		<!-- Used directly: FileSource -->
 		<dependency>

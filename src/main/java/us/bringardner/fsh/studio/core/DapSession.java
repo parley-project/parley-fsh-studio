@@ -63,18 +63,18 @@ import us.bringardner.parley.dap.protocol.Variable;
 import us.bringardner.parley.dap.protocol.VariablesArguments;
 
 /**
- * The IDE's side of a debugging session in the Debug Adapter Protocol (DAP): the counterpart of
- * {@link LoupeSession} for an adapter that speaks DAP on a socket. fsh-loupe's adapter does
- * (the port it listens on, and the port a script waits on, take either protocol); so do other
- * languages' adapters, though what is launched is said in fsh-loupe's terms ({@code source},
- * {@code script}, {@code args}).
+ * The IDE's side of a debugging session in the Debug Adapter Protocol (DAP), for an adapter that
+ * speaks DAP on a socket.
  * <p>
- * What DAP gives less of than Loupe: a script's text only if the adapter answers DAP's
- * {@code source} request for a path (parley-loupe's bridge doesn't, so a script that isn't the
- * editor's is debugged without its text being shown, and {@link Started#getNote()} says so);
- * and values come as display text (a string in quotes is shown without them).
+ * A script's text is shown only if the adapter answers DAP's {@code source} request for a path;
+ * otherwise a script that isn't the editor's is debugged without its text being shown, and
+ * {@link Started#getNote()} says so. Values come as display text (a string in quotes is shown
+ * without them).
  */
 public final class DapSession implements AdapterSession {
+
+	/** How long connecting may take, in milliseconds. */
+	static final int CONNECT_MS = 10000;
 
 	private final Listener listener;
 	private final DapConnection connection;
@@ -163,7 +163,7 @@ public final class DapSession implements AdapterSession {
 	public static DapSession connect(String host, int port, Listener listener) throws IOException {
 		Socket s = new Socket();
 		try {
-			s.connect(new java.net.InetSocketAddress(host, port), LoupeSession.CONNECT_MS);
+			s.connect(new java.net.InetSocketAddress(host, port), CONNECT_MS);
 			return new DapSession(listener, s.getInputStream(), s.getOutputStream(), s);
 		} catch (IOException | RuntimeException e) {
 			s.close();
@@ -269,7 +269,7 @@ public final class DapSession implements AdapterSession {
 					s.setCondition(bp.getCondition());
 				}
 				if( bp.isHitCount() && bp.getHitCount() > 0 ) {
-					// (a whole number, as parley-loupe's bridge takes a hit condition)
+					// (a whole number)
 					s.setHitCondition(String.valueOf(bp.getHitCount()));
 				}
 				wanted.add(bp);
@@ -394,7 +394,7 @@ public final class DapSession implements AdapterSession {
 		return frames.get(0);
 	}
 
-	/** The variables of the top frame's scopes, except the script's arguments (as LoupeSession gives them). */
+	/** The variables of the top frame's scopes, except the script's arguments. */
 	private Map<String,Object> readVariables(StackFrame top) throws Exception {
 		Map<String,Object> vars = new TreeMap<>();
 		List<Scope> scopes = get(adapter.scopes(new ScopesArguments().setFrameId(top.getId()))).getScopes();

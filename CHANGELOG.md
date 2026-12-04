@@ -2,6 +2,13 @@
 
 ## 1.1.0 (unreleased)
 
+### Removed (2026-12-04: Loupe)
+
+- `LoupeSession` and everything that spoke Loupe are gone, with the parley-loupe and parley-fsh-loupe dependencies
+  (parley-dap is now a direct one). Run > Debug Remote... speaks only the Debug Adapter Protocol, so its dialog no
+  longer asks for a protocol and `RemoteDebug` has no `Protocol`; a saved protocol in `Config.xml` is ignored.
+  The tests that ran against fsh-loupe's adapter are gone with it; the DAP wiring brings their replacements.
+
 ### Changed (2026-12-01: inherits parley-parent)
 
 - The pom inherits parley-parent (the groupId stays `us.bringardner`), so the license, developer, scm and the

@@ -16,7 +16,7 @@ import us.bringardner.fsh.debug.Breakpoint;
 
 /**
  * What the breakpoint dialogs' info button shows, in either IDE: how a breakpoint's condition
- * and hit count stop it, as the Debug Adapter Protocol says (and Loupe and DebugSession do).
+ * and hit count stop it, as the Debug Adapter Protocol says (and DebugSession does).
  */
 public final class BreakpointHelp {
 
@@ -31,7 +31,7 @@ public final class BreakpointHelp {
 	public static final String SPEC_NAME = "Debug Adapter Protocol specification, SourceBreakpoint";
 
 	public static final String TEXT =
-			"This debugger stops as the Debug Adapter Protocol says a debugger does (and as Loupe does).\n"
+			"This debugger stops as the Debug Adapter Protocol says a debugger does.\n"
 			+ "\n"
 			+ "What the specification says (SourceBreakpoint):\n"
 			+ "\n"

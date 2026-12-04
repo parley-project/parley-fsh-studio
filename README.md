@@ -91,20 +91,6 @@ Run > Clear ALL Run Settings forgets them all.
 Scripts saved by earlier versions carry them in comment lines (`#BjlIdeScriptArgs=` ...); those
 are read, and the next save moves them out of the script.
 
-## Debugging through a Loupe adapter
-
-**Run > Debug Through the Loupe Adapter** debugs the script on fsh's Loupe adapter
-([fsh-loupe](../parley-fsh-loupe), started in this JVM) instead of through fsh's hooks directly.
-The IDE then speaks the [Loupe](../parley-loupe/PROTOCOL.md) protocol, the same one other
-tools (and editors, through parley-loupe's DAP bridge) use. `LoupeSession`, in `core`, is the
-client and has no UI; it can also talk to an adapter that is a program (`exec`) or listening
-on a socket (`connect`).
-
-Through the adapter the script has no standard input, its streams can't be redirected, and the
-log of every statement run isn't kept, and watchpoints don't stop the script (the Loupe
-protocol has no watchpoints yet); breakpoint conditions, hit counts, steps and editing
-variables work as before.
-
 ## Debugging on another machine
 
 **Run > Debug Remote...** debugs a script that runs on another machine. It asks for
@@ -112,9 +98,9 @@ the machine, the port, and what to debug there:
 
 | | On the other machine | Here |
 |---|---|---|
-| The script in the editor, run there | fsh-loupe's adapter, listening: `java -cp ... us.bringardner.fsh.loupe.FshAdapterMain --listen 0.0.0.0:4711` | The editor's script is sent and runs there, with that machine's files and environment; its breakpoints are the editor's |
+| The script in the editor, run there | A DAP adapter, listening (`fshdb --listen 0.0.0.0:4711`) | The editor's script is sent and runs there, with that machine's files and environment; its breakpoints are the editor's |
 | A script file on that machine | The same adapter | The script is read and run there (give its path there). The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
-| A script waiting there for a debugger | The script itself: `fsh --wait-for-debugger 0.0.0.0:4711 script arguments` (fsh-loupe on fsh's class path) | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
+| A script waiting there for a debugger | The script itself: `fsh --wait-for-debugger 0.0.0.0:4711 script arguments` (the adapter on fsh's class path) | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
 
 While the editor shows another machine's script, the window's own script (and its breakpoints)
 is kept, and put back when the session ends; Save and the unsaved-changes question are still
@@ -123,21 +109,17 @@ redirect fields must be empty (an attach ignores them). Stop ends the script, al
 attached to; closing the connection without Stop (the IDE quits, the network drops) leaves an
 attached script running and ends one the IDE started.
 
-**Protocol.** The IDE speaks Loupe to the adapter unless DAP is chosen in the dialog: it is a
-Debug Adapter Protocol client too (`DapSession`, in `core`), for an adapter that listens on a
-port and speaks DAP. fsh-loupe's ports take either, so nothing changes on the other machine.
-Over DAP the adapter doesn't give a script's text (parley-loupe's bridge has no DAP `source`
-request), so a script file there, or one attached to, is debugged without being shown: the
-editor keeps its own script, and the IDE says so. A script's launch is described in fsh-loupe's
-terms (`source`, `script`, `args`), which another language's adapter won't know.
+**Protocol.** The IDE speaks the Debug Adapter Protocol (`DapSession`, in `core`) to an adapter
+that listens on a port. Where an adapter doesn't answer DAP's `source` request, a script file there,
+or one attached to, is debugged without being shown: the editor keeps its own script, and the IDE says so.
 
 The connection has **no login and no encryption**, and whoever can reach the port can run
 commands as the user the adapter runs as: use it only on a network where everyone who can
 reach the port is trusted. The last settings are kept in `~/.fsh-studio/Config.xml`.
 `RemoteDebug` and `AdapterSession`, in `core`, hold the settings and the session and have no UI
-(`LoupeSession` and `DapSession` are the two sessions).
+(`DapSession` is the session).
 
-As through the adapter in this JVM: no standard input for a script the IDE starts, no log of
+No standard input for a script the IDE starts, no log of
 every statement, no watchpoints. The variables of a remote script are shown but
 can't be changed. A stop inside a sourced
 file shows that file's line number on the main script (only the main script's text is shown).
