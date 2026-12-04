@@ -46,6 +46,17 @@ public interface AdapterSession extends Closeable {
 		 */
 		void breakpoint(Breakpoint bp, String status, int line, String message);
 
+		/**
+		 * A watchpoint stopped the script (told before {@link #paused}).
+		 * @param description what happened, such as `count written (value: 5)`
+		 */
+		default void watchpointHit(String description) {
+		}
+
+		/** The adapter couldn't set a watchpoint (the variable's name and why). */
+		default void watchpointRejected(String variable, String message) {
+		}
+
 		/** The script ended (killed: it was terminated); or the session failed (error). */
 		void finished(int exitCode, boolean killed, Exception error);
 	}
@@ -127,6 +138,14 @@ public interface AdapterSession extends Closeable {
 	 * are added, removed, moved or changed.
 	 */
 	void syncBreakpoints(Collection<Breakpoint> breakpoints) throws Exception;
+
+	/**
+	 * Makes the adapter's watchpoints the IDE's (the enabled ones that read or write): the script
+	 * stops when it reads or writes the variable. Does nothing if the adapter has no data
+	 * breakpoints. Call it with {@link #syncBreakpoints}.
+	 */
+	default void syncWatchpoints(Collection<us.bringardner.fsh.debug.Watchpoint> watchpoints) throws Exception {
+	}
 
 	CompletableFuture<Void> resume();
 

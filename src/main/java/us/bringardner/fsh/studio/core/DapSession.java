@@ -109,6 +109,10 @@ public final class DapSession implements AdapterSession {
 	private volatile boolean paused;
 	private volatile boolean terminating;
 	private volatile boolean attached;
+	// the adapter has data breakpoints (the IDE's watchpoints)
+	private volatile boolean canWatch;
+	// what was last sent (so a call that changes nothing sends nothing)
+	private String sentWatchSignature = "";
 	private volatile boolean canTerminate;
 	private volatile boolean canRestart;
 	private volatile long thread = 1;
@@ -195,6 +199,7 @@ public final class DapSession implements AdapterSession {
 		Capabilities caps = call(init, InitializeResponse.class).getCapabilities();
 		canTerminate = caps != null && Boolean.TRUE.equals(caps.getSupportsTerminateRequest());
 		canRestart = caps != null && Boolean.TRUE.equals(caps.getSupportsRestartRequest());
+		canWatch = caps != null && Boolean.TRUE.equals(caps.getSupportsDataBreakpoints());
 		Map<String,Object> args = new LinkedHashMap<>();
 		if( how.getMode() == RemoteDebug.Mode.ATTACH ) {
 			attached = true;
@@ -315,6 +320,43 @@ public final class DapSession implements AdapterSession {
 			int line = p.getLine() == null ? -1 : (int) (long) p.getLine()-1;
 			String message = p.getMessage();
 			post(() -> listener.breakpoint(bp, ok ? "verified" : "rejected", line, message));
+		}
+	}
+
+	@Override
+	public void syncWatchpoints(Collection<us.bringardner.fsh.debug.Watchpoint> watchpoints) throws Exception {
+		if( !canWatch ) {
+			return;
+		}
+		List<us.bringardner.fsh.dap.type.DataBreakpoint> send = new ArrayList<>();
+		StringBuilder sig = new StringBuilder();
+		for(us.bringardner.fsh.debug.Watchpoint wp : watchpoints) {
+			if( !wp.isEnabled() || (!wp.isRead() && !wp.isWrite()) ) {
+				continue;
+			}
+			us.bringardner.fsh.dap.type.DataBreakpoint d = new us.bringardner.fsh.dap.type.DataBreakpoint();
+			d.setDataId(wp.getVariable());
+			d.setAccessType(wp.isRead() && wp.isWrite() ? "readWrite" : wp.isRead() ? "read" : "write");
+			send.add(d);
+			sig.append(d.getDataId()).append('|').append(d.getAccessType()).append('\n');
+		}
+		synchronized (lock) {
+			if( sig.toString().equals(sentWatchSignature) ) {
+				return;
+			}
+			sentWatchSignature = sig.toString();
+		}
+		us.bringardner.fsh.dap.request.SetDataBreakpoints request = new us.bringardner.fsh.dap.request.SetDataBreakpoints();
+		request.setBreakpoints(send);
+		us.bringardner.fsh.dap.response.SetDataBreakpointsResponse r = call(request, us.bringardner.fsh.dap.response.SetDataBreakpointsResponse.class);
+		List<us.bringardner.fsh.dap.type.Breakpoint> placed = r == null ? null : r.getBreakpoints();
+		for(int i=0; placed != null && i < placed.size() && i < send.size(); i++) {
+			us.bringardner.fsh.dap.type.Breakpoint p = placed.get(i);
+			if( !p.isVerified() ) {
+				String variable = send.get(i).getDataId();
+				String message = p.getMessage();
+				post(() -> listener.watchpointRejected(variable, message));
+			}
 		}
 	}
 
@@ -446,6 +488,9 @@ public final class DapSession implements AdapterSession {
 			return;
 		}
 		paused = true;
+		if( "data breakpoint".equals(body.getReason()) && body.getDescription() != null ) {
+			listener.watchpointHit(body.getDescription());
+		}
 		listener.paused(line, body.getReason() == null ? "pause" : body.getReason(), vars);
 	}
 

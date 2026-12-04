@@ -2,6 +2,14 @@
 
 ## 1.1.0 (unreleased)
 
+### Added (2026-12-04: watchpoints in Debug Remote)
+
+- The Watchpoints tab works for a script debugged on another machine: the enabled watchpoints are sent to the adapter (DAP data
+  breakpoints, read, write or both) when the script is let go (resume, a step, Restart), as the breakpoints are, and a stop
+  by one says `Watchpoint: count written (value: 5)` in the log (`AdapterSession.syncWatchpoints`, `Listener.watchpointHit` and
+  `watchpointRejected`). A watchpoint the adapter can't set is reported in the log. Needs an adapter with data breakpoints
+  (parley-fsh-dap).
+
 ### Changed (2026-12-04: Debug Remote text)
 
 - Run > Debug Remote... says plainly what to start on the other machine for each choice, with the command and the steps

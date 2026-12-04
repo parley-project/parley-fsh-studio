@@ -1258,6 +1258,16 @@ public class FshStudio extends JFrame  {
 			}
 
 			@Override
+			public void watchpointHit(String description) {
+				logBatcher.add("Watchpoint: "+description+"\n");
+			}
+
+			@Override
+			public void watchpointRejected(String variable, String message) {
+				logBatcher.add("Watchpoint on "+variable+": "+message+"\n");
+			}
+
+			@Override
 			public void output(String category, String text) {
 				SwingUtilities.invokeLater(()->("stderr".equals(category) ? outputTextArea.getStdErr() : outputTextArea.getStdOut()).print(text));
 			}
@@ -1434,9 +1444,12 @@ public class FshStudio extends JFrame  {
 		pausedVariables = null;
 		editorPane.removeAllLineHighlights();
 		debugVariablePanel.clearCallStack();
+		// (the debug view's list, which changes while the script is stopped)
+		List<us.bringardner.fsh.debug.Watchpoint> watchpoints = new ArrayList<>(debugSession.getWatchpoints());
 		ADAPTER.execute(()->{
 			try {
 				s.syncBreakpoints(bps);
+				s.syncWatchpoints(watchpoints);
 				request.apply(s).get();
 			} catch (Exception e) {
 				if( adapterSession == s ) {
@@ -1942,9 +1955,11 @@ public class FshStudio extends JFrame  {
 		editorPane.removeAllLineHighlights();
 		debugVariablePanel.clearCallStack();
 		logBatcher.add("Restarting...\n");
+		List<us.bringardner.fsh.debug.Watchpoint> watchpoints = new ArrayList<>(debugSession.getWatchpoints());
 		ADAPTER.execute(()->{
 			try {
 				s.syncBreakpoints(bps);
+				s.syncWatchpoints(watchpoints);
 				s.restart().get();
 			} catch (Exception e) {
 				if( adapterSession == s ) {

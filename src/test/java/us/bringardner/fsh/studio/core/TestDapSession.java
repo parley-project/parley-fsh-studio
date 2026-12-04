@@ -93,6 +93,16 @@ public class TestDapSession {
 		}
 
 		@Override
+		public void watchpointHit(String description) {
+			log.add("watchpoint "+description);
+		}
+
+		@Override
+		public void watchpointRejected(String variable, String message) {
+			log.add("watchpoint rejected "+variable);
+		}
+
+		@Override
 		public void finished(int exitCode, boolean killed, Exception error) {
 			log.add("finished "+exitCode+(killed ? " killed" : "")+(error == null ? "" : " "+error));
 		}
@@ -243,6 +253,36 @@ public class TestDapSession {
 		session.resume().get(10, TimeUnit.SECONDS);
 		assertEquals("finished 0", next());
 		assertTrue(output().contains("console:x is 2\n"), output());
+	}
+
+	@Test
+	public void aWatchpointStopsTheScriptWhenItWritesTheVariable() throws Exception {
+		RemoteDebug how = launching("x=1\ny=5\nx=2\necho $x\n");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		us.bringardner.fsh.debug.Watchpoint wp = new us.bringardner.fsh.debug.Watchpoint("x", false, true);
+		session.syncWatchpoints(List.of(wp));
+		session.resume().get(10, TimeUnit.SECONDS);
+		String hit = next();
+		assertTrue(hit.startsWith("watchpoint x written"), hit);
+		assertTrue(next().endsWith(" data breakpoint"));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertTrue(next().startsWith("watchpoint x written"));
+		assertTrue(next().endsWith(" data breakpoint"));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
+	}
+
+	@Test
+	public void aWatchpointThatIsOffOrChangedIsSentAsSuch() throws Exception {
+		RemoteDebug how = launching("x=1\nx=2\necho $x\n");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		us.bringardner.fsh.debug.Watchpoint wp = new us.bringardner.fsh.debug.Watchpoint("x", false, true);
+		wp.setEnabled(false);
+		session.syncWatchpoints(List.of(wp));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
 	}
 
 	@Test
