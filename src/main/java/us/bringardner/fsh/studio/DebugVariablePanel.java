@@ -392,6 +392,7 @@ public class DebugVariablePanel extends JPanel  {
 		}
 		Breakpoint bp = breakpoints.get(row);
 		BreakpointPropertiesDialog d = new BreakpointPropertiesDialog();
+		d.setVariableNames(this::variableNames);
 		d.showDialog(bp, breakpointsTable, x, y);
 		if( d.isDelete()) {
 			// the editor's breakpoint listener refreshes this table
@@ -668,7 +669,7 @@ public class DebugVariablePanel extends JPanel  {
 			editWatchpoint(existing);
 			return;
 		}
-		Watchpoint wp = askWatchpoint(this, name, false, true);
+		Watchpoint wp = askWatchpoint(this, name, false, true, this::variableNames);
 		if( wp == null ) {
 			return;
 		}
@@ -686,7 +687,7 @@ public class DebugVariablePanel extends JPanel  {
 	}
 
 	private void editWatchpoint(Watchpoint wp) {
-		Watchpoint changed = askWatchpoint(this, wp.getVariable(), wp.isRead(), wp.isWrite());
+		Watchpoint changed = askWatchpoint(this, wp.getVariable(), wp.isRead(), wp.isWrite(), this::variableNames);
 		if( changed == null ) {
 			return;
 		}
@@ -711,7 +712,14 @@ public class DebugVariablePanel extends JPanel  {
 	 * (closing it any other way cancels).
 	 */
 	static Watchpoint askWatchpoint(Component parent, String name, boolean read, boolean write) {
+		return askWatchpoint(parent, name, read, write, java.util.List::of);
+	}
+
+	/** As above; the variable's name box completes the names the supplier gives. */
+	static Watchpoint askWatchpoint(Component parent, String name, boolean read, boolean write,
+			java.util.function.Supplier<? extends java.util.Collection<String>> names) {
 		javax.swing.JTextField nameField = new javax.swing.JTextField(name, 20);
+		VariableCompletion.install(nameField, names);
 		JCheckBox readBox = new JCheckBox("Read", read);
 		JCheckBox writeBox = new JCheckBox("Write", write);
 		JPanel panel = new JPanel(new java.awt.GridBagLayout());
@@ -865,6 +873,12 @@ public class DebugVariablePanel extends JPanel  {
 		ctx = null;
 		startVariables = variables;
 		createNodes();
+	}
+
+	/** The names of the variables the debug view shows now (the script's, or what the next run starts with); empty if none. */
+	java.util.Collection<String> variableNames() {
+		Map<String,Object> vars = startVariables != null ? startVariables : variableSnapshot;
+		return vars == null ? java.util.List.of() : new ArrayList<>(vars.keySet());
 	}
 
 	/** True while the User Variables tab shows a caller's variables, which can't be changed. */

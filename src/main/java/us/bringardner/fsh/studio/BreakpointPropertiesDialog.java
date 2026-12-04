@@ -51,6 +51,15 @@ public class BreakpointPropertiesDialog extends JDialog {
 	private Component horizontalStrut;
 	private boolean delete;
 
+	/**
+	 * The names of the script's variables to complete in the condition and log message boxes,
+	 * asked for each time a list is shown (call it before showDialog).
+	 */
+	public void setVariableNames(java.util.function.Supplier<? extends java.util.Collection<String>> names) {
+		VariableCompletion.install(conditionalTextArea, names);
+		VariableCompletion.install(logMessageField, names);
+	}
+
 	public boolean isDelete() {
 		return delete;
 	}

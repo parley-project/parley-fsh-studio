@@ -402,6 +402,7 @@ public class EditorPanel extends JPanel {
 		if( SwingUtilities.isRightMouseButton(e) || e.isPopupTrigger()) {
 			if( bp != null) {
 				BreakpointPropertiesDialog d = new BreakpointPropertiesDialog();
+				d.setVariableNames(variableNames);
 				Point p = e.getLocationOnScreen();
 				d.showDialog(bp, gutter, p.x, p.y);
 				if( d.isDelete()) {
@@ -570,6 +571,14 @@ public class EditorPanel extends JPanel {
 		if( autoComplete != null ) {
 			autoComplete.doCompletion();
 		}
+	}
+
+	// the names of the script's variables, for the breakpoint dialog to complete
+	private java.util.function.Supplier<? extends java.util.Collection<String>> variableNames = java.util.List::of;
+
+	/** Where the breakpoint dialog gets the variable names to complete (none until this is set). */
+	public void setVariableNames(java.util.function.Supplier<? extends java.util.Collection<String>> names) {
+		variableNames = names == null ? java.util.List::of : names;
 	}
 
 	/** Edit > Go to Line...: asks for a line number and moves the caret there. */
@@ -952,6 +961,7 @@ public class EditorPanel extends JPanel {
 	/** Shows a breakpoint's dialog (its condition and hit count), by the mouse pointer; it may delete the breakpoint. */
 	public void editBreakpoint(Breakpoint bp) {
 		BreakpointPropertiesDialog d = new BreakpointPropertiesDialog();
+		d.setVariableNames(variableNames);
 		java.awt.PointerInfo pointer = java.awt.MouseInfo.getPointerInfo();
 		Point p = pointer == null ? editorPane.getLocationOnScreen() : pointer.getLocation();
 		d.showDialog(bp, editorPane, p.x, p.y);

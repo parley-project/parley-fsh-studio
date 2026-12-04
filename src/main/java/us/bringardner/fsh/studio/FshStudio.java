@@ -837,7 +837,7 @@ public class FshStudio extends JFrame  {
 		executePanel.add(stopButton);
 
 		restartButton.setIcon(ToolbarIcons.large("restart"));
-		restartButton.setToolTipText("Restart: run the script on the adapter again from its first command");
+		restartButton.setToolTipText("Restart: debug the script again from its first command");
 		restartButton.addActionListener(e->actionRestart());
 		executePanel.add(restartButton);
 		updateRunButtons();
@@ -981,6 +981,7 @@ public class FshStudio extends JFrame  {
 		debugVariablePanel  = new DebugVariablePanel();
 		debugVariablePanel.setContext(editorPane, null);
 		debugVariablePanel.setWatchpoints(debugSession.getWatchpoints());
+		editorPane.setVariableNames(debugVariablePanel::variableNames);
 		// a clicked variable shows (name = value) in the text area below
 		debugVariablePanel.setOnShowVariable(text->{
 			logBatcher.flush();
@@ -1912,14 +1913,26 @@ public class FshStudio extends JFrame  {
 		executeButton.setEnabled(!running);
 		stopButton.setEnabled(running);
 		us.bringardner.fsh.studio.core.AdapterSession s = adapterSession;
-		boolean restartable = running && s != null && !adapterConnecting && s.canRestart();
+		boolean restartable = running && !adapterConnecting && !restartPending
+				&& (s == null ? runState == IdeRunstate.Debugging : s.canRestart());
 		restartButton.setEnabled(restartable);
 		restartItem.setEnabled(restartable);
 	}
 
-	/** Run > Restart: the adapter starts the script again from its first command (a script it launched); the breakpoints stay. */
+	// Restart was chosen for a script debugged in the IDE: it is stopped, and when it has ended it is debugged again
+	private volatile boolean restartPending;
+
+	/**
+	 * Run > Restart: a script debugged in the IDE is stopped and debugged again; one the adapter
+	 * launched is started again by the adapter from its first command. The breakpoints stay.
+	 */
 	protected void actionRestart() {
 		us.bringardner.fsh.studio.core.AdapterSession s = adapterSession;
+		if( s == null && !adapterConnecting && runState == IdeRunstate.Debugging && !restartPending ) {
+			restartPending = true;
+			stopTask();
+			return;
+		}
 		if( s == null || adapterConnecting || !s.canRestart() ) {
 			return;
 		}
@@ -2168,6 +2181,11 @@ public class FshStudio extends JFrame  {
 			debugSession.setActive(false);
 			editorPane.setHighlightCurrentLine(false);
 			actionShowDebugView();
+			if( restartPending ) {
+				// (Restart: the script that was stopped is debugged again)
+				restartPending = false;
+				SwingUtilities.invokeLater(()->actionDebug(true));
+			}
 		} else {
 			SwingUtilities.invokeLater(()->stopTask());
 		}
