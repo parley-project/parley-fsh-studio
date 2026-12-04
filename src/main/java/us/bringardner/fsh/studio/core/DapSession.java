@@ -442,14 +442,30 @@ public final class DapSession implements AdapterSession {
 	/** The variables of the top frame's scopes, except the script's arguments. */
 	private Map<String,Object> readVariables(StackFrame top) throws Exception {
 		Map<String,Object> vars = new TreeMap<>();
+		Long reference = readScopes(top.getId(), false, vars);
+		variablesReference = reference;
+		return vars;
+	}
+
+	/**
+	 * Reads the variables of a frame's scopes into vars.
+	 * @param withArguments whether a scope of arguments is read too
+	 * @return the scope setVariable changes: the one named variables or locals, or else the first
+	 */
+	private Long readScopes(long frameId, boolean withArguments, Map<String,Object> vars) throws Exception {
 		Scopes request = new Scopes();
-		request.setFrameId(top.getId());
+		request.setFrameId(frameId);
 		List<Scope> scopes = call(request, ScopesResponse.class).getScopes();
 		Long first = null;
 		Long named = null;
 		for(Scope s : scopes == null ? List.<Scope>of() : scopes) {
 			String n = s.getName() == null ? "" : s.getName().toLowerCase(java.util.Locale.ROOT);
-			if( n.equals("arguments") || s.getVariablesReference() <= 0 ) {
+			boolean arguments = n.equals("arguments");
+			if( (arguments && !withArguments) || s.getVariablesReference() <= 0 ) {
+				continue;
+			}
+			if( withArguments && n.equals("shell")) {
+				// (a caller's own variables: not fsh's)
 				continue;
 			}
 			if( first == null ) {
@@ -465,8 +481,38 @@ public final class DapSession implements AdapterSession {
 				vars.put(v.getName(), unquote(v.getValue()));
 			}
 		}
-		variablesReference = named != null ? named : first;
+		return named != null ? named : first;
+	}
+
+	@Override
+	public List<CallStack.Frame> frames() throws Exception {
+		return stackFrames().stream().map(f -> new CallStack.Frame(f.getName() == null ? "" : f.getName(), (int) f.getLine()-1,
+				f.getSource() == null || f.getSource().getPath() == null || f.getSource().getPath().equals(name) ? null : f.getSource().getPath()))
+				.collect(java.util.stream.Collectors.toList());
+	}
+
+	@Override
+	public Map<String,Object> frameVariables(int index) throws Exception {
+		List<StackFrame> frames = stackFrames();
+		if( index < 0 || index >= frames.size()) {
+			throw new IllegalArgumentException("No frame "+index);
+		}
+		Map<String,Object> vars = new TreeMap<>();
+		readScopes(frames.get(index).getId(), true, vars);
 		return vars;
+	}
+
+	private List<StackFrame> stackFrames() throws Exception {
+		if( !paused ) {
+			throw new IllegalStateException("The script isn't stopped");
+		}
+		StackTrace request = new StackTrace();
+		request.setThreadId(thread);
+		List<StackFrame> frames = call(request, StackTraceResponse.class).getStackFrames();
+		if( frames == null || frames.isEmpty()) {
+			throw new IOException("The adapter gave no stack for the stopped script");
+		}
+		return frames;
 	}
 
 	/** A value as DAP shows it, without the quotes (and escapes) adapters put round a string. */

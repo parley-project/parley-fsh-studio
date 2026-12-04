@@ -2,6 +2,15 @@
 
 ## 1.1.0 (unreleased)
 
+### Added (2026-12-04: call stack)
+
+- The debug view has a **Call Stack** tab: the frames of the stopped script, innermost first (a function, a sourced file, then
+  the script), each with its line. Selecting a caller's frame shows that call's own locals and arguments in the first tab
+  (titled "Variables in <function>"; for the script or a sourced file, the variables outside every function), read only; the
+  top frame shows the script's variables as before and can be changed. It works for a script run in the IDE and for one
+  debugged through an adapter (`AdapterSession.frames()` and `frameVariables(int)`; `CallStack` builds the local frames).
+  A local run needs parley-fsh with `ShellContext.getFrameVariables()` (branch frame-variables).
+
 ### Changed (2026-12-04: DapSession on parley-fsh-dap)
 
 - `DapSession` is a client of parley-fsh-dap (`AsyncDapClient`) in place of the old parley-dap one, and the pom depends on

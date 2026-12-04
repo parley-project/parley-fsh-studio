@@ -243,4 +243,41 @@ public class TestDebugVariablePanel {
 		assertTrue(DebugVariablePanel.watchpointError("a-b", true, true) != null);
 		assertTrue(DebugVariablePanel.watchpointError("x", false, false) != null);
 	}
+
+	/** The call stack tab: selecting a caller shows its variables (read only), the top frame brings the script's back. */
+	@Test
+	public void aCallersVariablesShowWhenItsFrameIsSelected() throws Exception {
+		DebugVariablePanel[] panels = new DebugVariablePanel[1];
+		SwingUtilities.invokeAndWait(()->{
+			DebugVariablePanel panel = new DebugVariablePanel();
+			panels[0] = panel;
+			panel.setContext(null, null, Map.of("i", "2"));
+			panel.setCallStack(List.of(new us.bringardner.fsh.studio.core.CallStack.Frame("inner", 2, null),
+					new us.bringardner.fsh.studio.core.CallStack.Frame("outer", 6, null),
+					new us.bringardner.fsh.studio.core.CallStack.Frame("main", 9, "/x/lib.fsh")),
+					index -> java.util.concurrent.CompletableFuture.completedFuture(Map.of("frame", String.valueOf(index))));
+			JTable stack = panel.callStackTable();
+			assertEquals(3, stack.getModel().getRowCount());
+			assertEquals("inner", stack.getModel().getValueAt(0, 0));
+			assertEquals("3", stack.getModel().getValueAt(0, 1));
+			assertEquals("lib.fsh:10", stack.getModel().getValueAt(2, 1));
+			assertEquals(0, stack.getSelectedRow(), "the top frame is selected");
+			assertEquals(List.of("i"), names(panel.userTable()));
+			assertEquals("User Variables", panel.userTabTitle());
+			stack.setRowSelectionInterval(1, 1);
+		});
+		// (the panel shows a caller's variables on the event thread, after the lookup answered)
+		SwingUtilities.invokeAndWait(()->{});
+		SwingUtilities.invokeAndWait(()->{
+			DebugVariablePanel panel = panels[0];
+			assertEquals(List.of("frame"), names(panel.userTable()));
+			assertEquals("1", value(panel.userTable(), "frame"));
+			assertEquals("Variables in outer", panel.userTabTitle());
+			panel.callStackTable().setRowSelectionInterval(0, 0);
+			assertEquals(List.of("i"), names(panel.userTable()));
+			assertEquals("User Variables", panel.userTabTitle());
+			panel.clearCallStack();
+			assertEquals(0, panel.callStackTable().getModel().getRowCount());
+		});
+	}
 }

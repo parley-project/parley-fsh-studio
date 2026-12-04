@@ -15,6 +15,7 @@ package us.bringardner.fsh.studio;
 import us.bringardner.fsh.debug.Breakpoint;
 import us.bringardner.fsh.debug.DebugVariables;
 import us.bringardner.fsh.debug.Watchpoint;
+import us.bringardner.fsh.studio.core.CallStack;
 import us.bringardner.fsh.studio.core.SyntaxNode;
 
 import java.awt.BorderLayout;
@@ -26,7 +27,9 @@ import java.awt.event.MouseEvent;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
+import java.util.function.IntFunction;
 
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
@@ -61,6 +64,46 @@ public class DebugVariablePanel extends JPanel  {
 	// the script's own variables (loop variables and $1, $2 ... included), and fsh's
 	private final VariableTable userVariables = new VariableTable();
 	private final VariableTable fshVariables = new VariableTable();
+
+	// the call stack of the stopped script, and the frame whose variables the User Variables tab shows (0: the top frame's)
+	private static final String USER_TAB = "User Variables";
+	private List<CallStack.Frame> frames = new ArrayList<>();
+	private IntFunction<CompletableFuture<Map<String,Object>>> frameLookup;
+	private int shownFrame;
+	private int frameRequest;
+	private final javax.swing.table.AbstractTableModel callStackModel = new AbstractTableModel() {
+		private static final long serialVersionUID = 1L;
+
+		@Override
+		public String getColumnName(int col) {
+			return col == 0 ? "Frame" : "Line";
+		}
+
+		@Override
+		public int getColumnCount() {
+			return 2;
+		}
+
+		@Override
+		public int getRowCount() {
+			return frames.size();
+		}
+
+		@Override
+		public Object getValueAt(int row, int col) {
+			CallStack.Frame f = frames.get(row);
+			if( col == 0 ) {
+				return f.getName();
+			}
+			String where = f.getLine() >= 0 ? String.valueOf(f.getLine()+1) : "";
+			if( f.getPath() != null ) {
+				java.nio.file.Path file = java.nio.file.Path.of(f.getPath()).getFileName();
+				where = (file == null ? f.getPath() : file.toString())+(where.isEmpty() ? "" : ":"+where);
+			}
+			return where;
+		}
+	};
+	private final JTable callStackTable = new JTable(callStackModel);
 
 	// shows a clicked variable (as "name = value") in the IDE's text area
 	private Consumer<String> onShowVariable = s->{};
@@ -496,7 +539,7 @@ public class DebugVariablePanel extends JPanel  {
 		tabbedPane.setTabLayoutPolicy(JTabbedPane.SCROLL_TAB_LAYOUT);
 		add(tabbedPane, BorderLayout.CENTER);
 
-		tabbedPane.addTab("User Variables", null, userVariables.scrollPane, "The script's own variables, its loop variables and $1, $2 ...");
+		tabbedPane.addTab(USER_TAB, null, userVariables.scrollPane, "The script's own variables, its loop variables and $1, $2 ...");
 		// (over the table, only while it shows what the next run starts with)
 		JPanel fshPanel = new JPanel(new BorderLayout(0, 0));
 		startCaption.setToolTipText(START_VARIABLES_HINT);
@@ -505,6 +548,16 @@ public class DebugVariablePanel extends JPanel  {
 		fshPanel.add(startCaption, BorderLayout.NORTH);
 		fshPanel.add(fshVariables.scrollPane, BorderLayout.CENTER);
 		tabbedPane.addTab("fsh Variables", null, fshPanel, "The shell's own variables, the environment's, and $0");
+
+		callStackTable.getTableHeader().setDefaultRenderer(new HeadingRenderer(-1));
+		callStackTable.setSelectionMode(javax.swing.ListSelectionModel.SINGLE_SELECTION);
+		callStackTable.setToolTipText("The script's call stack, innermost first. Select a frame to see its variables.");
+		callStackTable.getSelectionModel().addListSelectionListener(e -> {
+			if( !e.getValueIsAdjusting() && callStackTable.getSelectedRow() >= 0 ) {
+				showFrame(callStackTable.getSelectedRow());
+			}
+		});
+		tabbedPane.addTab("Call Stack", null, new JScrollPane(callStackTable), "The script's call stack while it is stopped");
 
 		JScrollPane breakpointsScrollPane = new JScrollPane();
 		JPanel panel = new JPanel();
@@ -720,8 +773,8 @@ public class DebugVariablePanel extends JPanel  {
 		String title = problem == null ? v.getName() : v.getName()+" (can't be changed here: "+problem+")";
 		String shown = DebugVariables.editText(v.getValue());
 		while( true ) {
-			String text = new VariableValueDialog(parent, title, shown, ctx != null && problem == null).showDialog();
-			if( text == null || ctx == null ) {
+			String text = new VariableValueDialog(parent, title, shown, canEdit() && problem == null).showDialog();
+			if( text == null || !canEdit() ) {
 				return null;
 			}
 			try {
@@ -738,7 +791,7 @@ public class DebugVariablePanel extends JPanel  {
 	/** Opens a variable's value in an editor and sets what is typed there, as a value of the variable's type. */
 	private void editVariable(Component parent, Variable v) {
 		String text = askValue(parent, v);
-		if( text == null || ctx == null ) {
+		if( text == null || !canEdit() ) {
 			return;
 		}
 		try {
@@ -788,6 +841,7 @@ public class DebugVariablePanel extends JPanel  {
 	 *        since the script may still be changing them while this runs on the EDT
 	 */
 	public void setContext(EditorPanel editorPane, ShellContext ctx, Map<String,Object> variables ) {
+		clearCallStack();
 		this.ctx = ctx;
 		this.variableSnapshot = variables;
 		// (the script's own, or none: not what the next run starts with)
@@ -806,10 +860,82 @@ public class DebugVariablePanel extends JPanel  {
 	 * changed here. The User Variables tab keeps what it shows.
 	 */
 	public void setStartVariables(Map<String,Object> variables) {
-		// (no script is running: nothing to change a variable of)
+		// (no script is running: nothing to change a variable of, and no call stack)
+		clearCallStack();
 		ctx = null;
 		startVariables = variables;
 		createNodes();
+	}
+
+	/** True while the User Variables tab shows a caller's variables, which can't be changed. */
+	private boolean canEdit() {
+		return ctx != null && shownFrame == 0;
+	}
+
+	/**
+	 * The stopped script's call stack, innermost first (the top frame is selected). Selecting a
+	 * caller's frame shows its variables in the User Variables tab, as read-only.
+	 *
+	 * @param lookup the variables of the frame at a place of frames (1 or more), when they are known
+	 */
+	public void setCallStack(List<CallStack.Frame> frames, IntFunction<CompletableFuture<Map<String,Object>>> lookup) {
+		this.frames = frames == null ? new ArrayList<>() : new ArrayList<>(frames);
+		this.frameLookup = lookup;
+		shownFrame = 0;
+		frameRequest++;
+		tabbedPane.setTitleAt(0, USER_TAB);
+		callStackModel.fireTableDataChanged();
+		if( !this.frames.isEmpty()) {
+			callStackTable.setRowSelectionInterval(0, 0);
+		}
+	}
+
+	/** No stack: the script runs, or ended. */
+	public void clearCallStack() {
+		boolean wasCaller = shownFrame != 0;
+		frames = new ArrayList<>();
+		frameLookup = null;
+		shownFrame = 0;
+		frameRequest++;
+		tabbedPane.setTitleAt(0, USER_TAB);
+		callStackModel.fireTableDataChanged();
+		if( wasCaller ) {
+			createNodes();
+		}
+	}
+
+	/** Shows the variables of the frame at index of the call stack. */
+	private void showFrame(int index) {
+		if( index == shownFrame || index >= frames.size()) {
+			return;
+		}
+		int request = ++frameRequest;
+		if( index == 0 ) {
+			shownFrame = 0;
+			tabbedPane.setTitleAt(0, USER_TAB);
+			createNodes();
+			return;
+		}
+		IntFunction<CompletableFuture<Map<String,Object>>> lookup = frameLookup;
+		if( lookup == null ) {
+			return;
+		}
+		String name = frames.get(index).getName();
+		lookup.apply(index).whenComplete((vars, error) -> javax.swing.SwingUtilities.invokeLater(() -> {
+			// (the script went on, or another frame was selected, since)
+			if( request != frameRequest ) {
+				return;
+			}
+			if( error != null ) {
+				shownFrame = 0;
+				tabbedPane.setTitleAt(0, USER_TAB);
+				createNodes();
+				return;
+			}
+			shownFrame = index;
+			tabbedPane.setTitleAt(0, "Variables in "+name);
+			userVariables.setRows(DebugVariables.list(vars, true, false));
+		}));
 	}
 
 	public void updateTree(SyntaxNode tree, String string) {
@@ -822,6 +948,8 @@ public class DebugVariablePanel extends JPanel  {
 	/** True while the fsh Variables tab shows (and says it shows) what the next run starts with. */
 	boolean showsStartVariables() { return startVariables != null && startCaption.isVisible(); }
 	JTable watchpointsTable() { return watchpointsTable; }
+	JTable callStackTable() { return callStackTable; }
+	String userTabTitle() { return tabbedPane.getTitleAt(0); }
 	JTable breakpointsTable() { return breakpointsTable; }
 	JButton editBreakpointButton() { return editBreakpointButton; }
 }

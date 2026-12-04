@@ -105,12 +105,22 @@ public interface AdapterSession extends Closeable {
 	}
 
 	/**
-	 * Starts debugging as how says: the editor's script (code, called scriptName) run where the
-	 * adapter is, a script file there, or the script that waits there for a debugger. For the
-	 * editor's script the breakpoints are sent and it runs; the other two stop before their first
-	 * command (see {@link Started}).
+	 * Starts debugging as how says: a script file where the adapter is, or the script that waits
+	 * there for a debugger. Both stop before their first command (see {@link Started}).
 	 */
 	Started start(RemoteDebug how, String code, String scriptName, List<String> arguments, Collection<Breakpoint> breakpoints) throws Exception;
+
+	/**
+	 * The call stack of the stopped script, innermost first. Call it off the event thread: the adapter is asked.
+	 * @throws IllegalStateException if the script isn't stopped
+	 */
+	List<CallStack.Frame> frames() throws Exception;
+
+	/**
+	 * The variables of a caller's frame (a place in {@link #frames()}, 1 or more). They are shown, not changed.
+	 * Call it off the event thread.
+	 */
+	Map<String,Object> frameVariables(int index) throws Exception;
 
 	/**
 	 * Makes the adapter's breakpoints the editor's (the enabled ones). Call it when breakpoints

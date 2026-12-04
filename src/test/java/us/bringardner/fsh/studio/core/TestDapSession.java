@@ -16,6 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.ByteArrayOutputStream;
@@ -181,5 +182,38 @@ public class TestDapSession {
 		session.terminate().get(10, TimeUnit.SECONDS);
 		assertTrue(next().startsWith("finished"));
 		assertFalse(session.isPaused());
+	}
+
+	private static final String NESTED = "inner() {\n  local i=2\n  echo in $i\n}\nouter() {\n  local o=1\n  inner a\n}\nn=5\nouter p q\necho done\n";
+
+	@Test
+	public void theCallStackAndACallersVariables() throws Exception {
+		RemoteDebug how = host(NESTED);
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		session.syncBreakpoints(List.of(breakpoint(2)));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 2 breakpoint", next());
+		assertEquals("2", variables.poll().get("i"));
+
+		List<CallStack.Frame> frames = session.frames();
+		assertEquals(List.of("inner", "outer", "main"), frames.stream().map(CallStack.Frame::getName).collect(java.util.stream.Collectors.toList()));
+		// (a caller is at the line of its call)
+		assertEquals(List.of(2, 6, 9), frames.stream().map(CallStack.Frame::getLine).collect(java.util.stream.Collectors.toList()));
+
+		Map<String,Object> outer = session.frameVariables(1);
+		assertEquals("1", outer.get("o"));
+		assertEquals("p", outer.get("1"));
+		assertEquals("q", outer.get("2"));
+		assertFalse(outer.containsKey("i"), "the call's own locals only: "+outer);
+		assertFalse(outer.containsKey("n"), outer.toString());
+		Map<String,Object> main = session.frameVariables(2);
+		assertEquals("5", main.get("n"));
+		assertFalse(main.containsKey("o"), main.toString());
+		assertThrows(IllegalArgumentException.class, () -> session.frameVariables(3));
+
+		// not while it runs
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
 	}
 }

@@ -284,6 +284,13 @@ public class FshStudio extends JFrame  {
 				// the line it stopped on shows (scrolled to, if it doesn't)
 				editorPane.showLine(line);
 				debugVariablePanel.setContext(editorPane, ctx, variables);
+				// (the call stack as the script is now; a caller's variables are read while it is still stopped here)
+				debugVariablePanel.setCallStack(us.bringardner.fsh.studio.core.CallStack.of(ctx, line), index -> {
+					if( pausedContext != ctx ) {
+						return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("The script has gone on"));
+					}
+					return java.util.concurrent.CompletableFuture.completedFuture(us.bringardner.fsh.studio.core.CallStack.variablesOf(ctx, index));
+				});
 			});
 		}
 
@@ -303,6 +310,9 @@ public class FshStudio extends JFrame  {
 			pausedVariables = null;
 			if( SwingUtilities.isEventDispatchThread()) {
 				editorPane.removeAllLineHighlights();
+				debugVariablePanel.clearCallStack();
+			} else {
+				SwingUtilities.invokeLater(debugVariablePanel::clearCallStack);
 			}
 		}
 
@@ -1346,6 +1356,26 @@ public class FshStudio extends JFrame  {
 		}
 		// (shown, not edited: the script's context is on the other machine)
 		debugVariablePanel.setContext(editorPane, null, variables);
+		us.bringardner.fsh.studio.core.AdapterSession s = adapterSession;
+		ADAPTER.execute(()->{
+			try {
+				List<us.bringardner.fsh.studio.core.CallStack.Frame> frames = s.frames();
+				SwingUtilities.invokeLater(()->{
+					// (the script may have gone on while the adapter was asked)
+					if( adapterSession == s && adapterPaused ) {
+						debugVariablePanel.setCallStack(frames, index -> java.util.concurrent.CompletableFuture.supplyAsync(()->{
+							try {
+								return s.frameVariables(index);
+							} catch (Exception e) {
+								throw new java.util.concurrent.CompletionException(e);
+							}
+						}, ADAPTER));
+					}
+				});
+			} catch (Exception e) {
+				// (no call stack to show: the variables and the line are)
+			}
+		});
 	}
 
 	/** The session is over: the user's own script is put back, and the window is idle again. */
@@ -1355,6 +1385,7 @@ public class FshStudio extends JFrame  {
 		}
 		adapterPaused = false;
 		adapterConnecting = false;
+		debugVariablePanel.clearCallStack();
 		session.close();
 		RemoteView view = remoteView;
 		if( view != null ) {
@@ -1386,6 +1417,7 @@ public class FshStudio extends JFrame  {
 		adapterPaused = false;
 		pausedVariables = null;
 		editorPane.removeAllLineHighlights();
+		debugVariablePanel.clearCallStack();
 		ADAPTER.execute(()->{
 			try {
 				s.syncBreakpoints(bps);
@@ -2083,6 +2115,7 @@ public class FshStudio extends JFrame  {
 			runState = IdeRunstate.Idel;
 			pausedContext = null;
 			pausedVariables = null;
+			debugVariablePanel.clearCallStack();
 			debugControlPanel.setController(debugSession);
 			// the script can be edited again
 			editorPane.setEditable(true);
