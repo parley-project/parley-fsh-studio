@@ -6,9 +6,8 @@
 
 - **Run > Restart** (and a toolbar button next to Stop) starts a script the adapter launched again from its first command,
   keeping the breakpoints (`AdapterSession.canRestart()` and `restart()`; `DapSession` sends DAP's `restart`). A script
-  debugged in the IDE is stopped and debugged again. It is disabled for a script that waits for a debugger
-  (`fshdb --listen`), which only its owner can start again, and for a plain Run. Needs parley-fsh-dap with `restart`
-  (branch initial-module).
+  debugged in the IDE is stopped and debugged again, and so is a script a host runs (`fshdb --listen`): the host makes it again
+  on its console. It is disabled for a plain Run. Needs parley-fsh-dap with `restart` for hosted scripts (branch initial-module).
 - The names of the script's variables are completed (a list while typing, or Ctrl+Space) in a breakpoint's condition and
   log message and in a watchpoint's variable box (`VariableCompletion`), from the variables the debug view shows at the stop.
 - A breakpoint can have a **log message** (a field in its dialog, shown in the Breakpoints tab as `logs "message"`): when the

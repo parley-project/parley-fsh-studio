@@ -253,7 +253,7 @@ public final class DapSession implements AdapterSession {
 
 	@Override
 	public boolean canRestart() {
-		return canRestart && started && !attached && !finished;
+		return canRestart && started && !finished;
 	}
 
 	@Override

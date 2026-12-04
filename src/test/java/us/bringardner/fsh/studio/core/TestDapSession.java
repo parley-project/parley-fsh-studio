@@ -246,11 +246,24 @@ public class TestDapSession {
 	}
 
 	@Test
-	public void aScriptThatWaitsForADebuggerCantBeRestarted() throws Exception {
+	public void aScriptThatWaitsForADebuggerIsRestartedFromItsFirstCommandWithItsBreakpoints() throws Exception {
 		RemoteDebug how = host(SCRIPT, "arg");
 		session = how.connect(listener);
+		assertFalse(session.canRestart(), "not before it started");
 		session.start(how, "", "", List.of(), List.of());
-		assertFalse(session.canRestart());
+		assertTrue(session.canRestart());
+		session.syncBreakpoints(List.of(breakpoint(6)));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 6 breakpoint", next());
+		variables.clear();
+
+		session.restart().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 0 entry", next());
+		assertTrue(session.canRestart());
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 6 breakpoint", next());
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 3", next());
 	}
 
 	@Test
