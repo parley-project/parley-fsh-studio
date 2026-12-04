@@ -2,6 +2,12 @@
 
 ## 1.1.0 (unreleased)
 
+### Changed (2026-12-04: Debug Remote text)
+
+- Run > Debug Remote... says plainly what to start on the other machine for each choice, with the command and the steps
+  (`fshdb --serve` for "A script file on that machine", `fshdb --listen ... script.fsh` for "A script waiting there"); the
+  README table says the same.
+
 ### Added (2026-12-04: restart and log points)
 
 - **Run > Restart** (and a toolbar button next to Stop) starts a script the adapter launched again from its first command,

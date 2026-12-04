@@ -156,7 +156,7 @@ public class RemoteDebugDialog extends JDialog {
 
 	/** Text that wraps, looking like a label. */
 	private static JTextArea note(String text) {
-		JTextArea a = new JTextArea(text, text.isEmpty() ? 5 : 3, 38);
+		JTextArea a = new JTextArea(text, text.isEmpty() ? 9 : 3, 38);
 		a.setLineWrap(true);
 		a.setWrapStyleWord(true);
 		a.setEditable(false);

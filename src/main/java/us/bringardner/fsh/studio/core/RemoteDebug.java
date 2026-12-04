@@ -58,11 +58,15 @@ public final class RemoteDebug {
 	public static String hint(Mode mode) {
 		switch(mode == null ? Mode.REMOTE_FILE : mode) {
 		case ATTACH:
-			return "On that machine: the script, started with fshdb --listen address:port --suspend script. It is shown"
-					+" here while it is debugged, and stops before its first command.";
+			return "The script is already started on that machine, so Studio needs no path.\n"
+					+"1. On that machine start it: fshdb --listen 0.0.0.0:4711 --suspend script.fsh\n"
+					+"2. Enter that machine's address and port here.\n"
+					+"The script stops before its first command.";
 		default:
-			return "On that machine: parley-fsh-dap's server, which launches scripts. The script is read and run"
-					+" there, and shown here while it is debugged; it stops before its first command.";
+			return "Studio sends the script's path to a server on that machine, and the server runs the script there.\n"
+					+"1. On that machine start the server (no script yet): fshdb --serve 0.0.0.0:4711\n"
+					+"2. Enter that machine's address and port here, and the script's full path on that machine.\n"
+					+"The script stops before its first command.";
 		}
 	}
 
