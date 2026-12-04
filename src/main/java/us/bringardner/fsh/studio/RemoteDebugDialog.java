@@ -45,7 +45,6 @@ public class RemoteDebugDialog extends JDialog {
 
 	final JTextField host = new JTextField(22);
 	final JTextField port = new JTextField(6);
-	final JRadioButton editorScript = new JRadioButton(Mode.EDITOR_SCRIPT.getLabel());
 	final JRadioButton remoteFile = new JRadioButton(Mode.REMOTE_FILE.getLabel());
 	final JRadioButton attach = new JRadioButton(Mode.ATTACH.getLabel());
 	final JTextField path = new JTextField(22);
@@ -65,7 +64,7 @@ public class RemoteDebugDialog extends JDialog {
 		path.setText(last.getPath());
 		path.setToolTipText("The script's path on that machine");
 		ButtonGroup modes = new ButtonGroup();
-		for(JRadioButton b : new JRadioButton[] {editorScript, remoteFile, attach}) {
+		for(JRadioButton b : new JRadioButton[] {remoteFile, attach}) {
 			modes.add(b);
 			b.setOpaque(false);
 			b.addActionListener(e->check());
@@ -83,7 +82,6 @@ public class RemoteDebugDialog extends JDialog {
 		JPanel what = new JPanel();
 		what.setOpaque(false);
 		what.setLayout(new javax.swing.BoxLayout(what, javax.swing.BoxLayout.Y_AXIS));
-		what.add(editorScript);
 		what.add(remoteFile);
 		what.add(attach);
 		row(fields, c, 2, "Debug:", what);
@@ -176,7 +174,7 @@ public class RemoteDebugDialog extends JDialog {
 		case ATTACH:
 			return attach;
 		default:
-			return editorScript;
+			return remoteFile;
 		}
 	}
 
@@ -192,7 +190,7 @@ public class RemoteDebugDialog extends JDialog {
 
 	/** What the fields hold now (a port that isn't one is 0, which {@link RemoteDebug#problem()} reports). */
 	RemoteDebug settings() {
-		Mode mode = remoteFile.isSelected() ? Mode.REMOTE_FILE : attach.isSelected() ? Mode.ATTACH : Mode.EDITOR_SCRIPT;
+		Mode mode = attach.isSelected() ? Mode.ATTACH : Mode.REMOTE_FILE;
 		return new RemoteDebug(host.getText(), Math.max(0, RemoteDebug.parsePort(port.getText())), mode, path.getText());
 	}
 

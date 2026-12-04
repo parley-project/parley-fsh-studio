@@ -7,6 +7,8 @@
 - `LoupeSession` and everything that spoke Loupe are gone, with the parley-loupe and parley-fsh-loupe dependencies
   (parley-dap is now a direct one). Run > Debug Remote... speaks only the Debug Adapter Protocol, so its dialog no
   longer asks for a protocol and `RemoteDebug` has no `Protocol`; a saved protocol in `Config.xml` is ignored.
+  "The script in the editor, run there" is gone from Debug Remote too: DAP debugs a script that is already on the
+  adapter's machine (a file there, or one waiting for a debugger), and the dialog starts on "A script file on that machine".
   The tests that ran against fsh-loupe's adapter are gone with it; the DAP wiring brings their replacements.
 
 ### Changed (2026-12-01: inherits parley-parent)

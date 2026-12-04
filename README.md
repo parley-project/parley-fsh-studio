@@ -98,7 +98,6 @@ the machine, the port, and what to debug there:
 
 | | On the other machine | Here |
 |---|---|---|
-| The script in the editor, run there | A DAP adapter, listening (`fshdb --listen 0.0.0.0:4711`) | The editor's script is sent and runs there, with that machine's files and environment; its breakpoints are the editor's |
 | A script file on that machine | The same adapter | The script is read and run there (give its path there). The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
 | A script waiting there for a debugger | The script itself: `fsh --wait-for-debugger 0.0.0.0:4711 script arguments` (the adapter on fsh's class path) | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
 

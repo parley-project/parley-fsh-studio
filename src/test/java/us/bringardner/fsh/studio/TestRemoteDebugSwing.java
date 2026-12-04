@@ -155,13 +155,13 @@ public class TestRemoteDebugSwing {
 			try {
 				assertEquals("Debug Remote", d.getTitle());
 				assertEquals("4711", d.port.getText());
-				assertTrue(d.editorScript.isSelected());
+				assertTrue(d.remoteFile.isSelected());
 				assertFalse(d.debugButton.isEnabled(), "no machine yet");
 				assertEquals(" ", d.problem.getText());
-				assertFalse(d.path.isEnabled(), "a path is for a script file there");
+				assertTrue(d.path.isEnabled(), "a path is for a script file there");
 
 				d.host.setText("build1");
-				assertTrue(d.debugButton.isEnabled());
+				assertFalse(d.debugButton.isEnabled(), "no script path yet");
 				d.port.setText("port");
 				assertFalse(d.debugButton.isEnabled());
 				assertEquals("The port is a number from 1 to 65535", d.problem.getText());
@@ -239,7 +239,7 @@ public class TestRemoteDebugSwing {
 			port = s.getLocalPort();
 		}
 		onEdt(()->{
-			w.debugRemote(new RemoteDebug("127.0.0.1", port, Mode.EDITOR_SCRIPT, ""));
+			w.debugRemote(new RemoteDebug("127.0.0.1", port, Mode.REMOTE_FILE, "/x.fsh"));
 			return null;
 		});
 		waitFor(()->!w.isScriptRunning(), "still running");

@@ -39,10 +39,12 @@ public class TestRemoteDebug {
 	public void whatIsMissingIsSaid() {
 		RemoteDebug r = new RemoteDebug();
 		assertEquals(RemoteDebug.DEFAULT_PORT, r.getPort());
-		assertEquals(Mode.EDITOR_SCRIPT, r.getMode());
+		assertEquals(Mode.REMOTE_FILE, r.getMode());
 		assertEquals("Give the machine's name or address", r.problem());
 		assertThrows(IOException.class, () -> r.connect(null));
 		r.setHost(" build1 ");
+		assertEquals("Give the script's path on that machine", r.problem());
+		r.setMode(Mode.ATTACH);
 		assertNull(r.problem());
 		assertEquals("build1:4711", r.where());
 		r.setPort(0);

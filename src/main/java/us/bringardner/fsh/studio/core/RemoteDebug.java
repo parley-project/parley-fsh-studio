@@ -28,8 +28,6 @@ public final class RemoteDebug {
 
 	/** What to debug on the remote machine. */
 	public enum Mode {
-		/** The script in the editor, run there (an adapter started with --listen). */
-		EDITOR_SCRIPT("The script in the editor, run there"),
 		/** A script file that is there, run there (an adapter started with --listen). */
 		REMOTE_FILE("A script file on that machine"),
 		/** A script started there with fsh --wait-for-debugger. */
@@ -58,7 +56,7 @@ public final class RemoteDebug {
 
 	/** What has to be running on the other machine for mode, for the dialogs. */
 	public static String hint(Mode mode) {
-		switch(mode == null ? Mode.EDITOR_SCRIPT : mode) {
+		switch(mode == null ? Mode.REMOTE_FILE : mode) {
 		case REMOTE_FILE:
 			return "On that machine: a DAP adapter, started with --listen address:port. The script is read and run"
 					+" there, and shown here while it is debugged; it stops before its first command.";
@@ -66,8 +64,7 @@ public final class RemoteDebug {
 			return "On that machine: the script, started with fsh --wait-for-debugger address:port script. It is shown"
 					+" here while it is debugged, and stops before its first command.";
 		default:
-			return "On that machine: a DAP adapter, started with --listen address:port. The script in the editor"
-					+" is sent there and runs with that machine's files and environment.";
+			return "";
 		}
 	}
 
@@ -76,7 +73,7 @@ public final class RemoteDebug {
 
 	private String host = "";
 	private int port = DEFAULT_PORT;
-	private Mode mode = Mode.EDITOR_SCRIPT;
+	private Mode mode = Mode.REMOTE_FILE;
 	private String path = "";
 
 	public RemoteDebug() {
@@ -106,11 +103,11 @@ public final class RemoteDebug {
 	}
 
 	public Mode getMode() {
-		return mode == null ? Mode.EDITOR_SCRIPT : mode;
+		return mode == null ? Mode.REMOTE_FILE : mode;
 	}
 
 	public void setMode(Mode mode) {
-		this.mode = mode == null ? Mode.EDITOR_SCRIPT : mode;
+		this.mode = mode == null ? Mode.REMOTE_FILE : mode;
 	}
 
 	/** The script's path on the remote machine (for {@link Mode#REMOTE_FILE}). */

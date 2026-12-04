@@ -192,7 +192,6 @@ public final class DapSession implements AdapterSession {
 				.setAdapterID("fsh").setLinesStartAt1(true).setColumnsStartAt1(true).setPathFormat("path")));
 		canTerminate = caps != null && Boolean.TRUE.equals(caps.getSupportsTerminateRequest());
 		Map<String,Object> args = new LinkedHashMap<>();
-		boolean own = how.getMode() == RemoteDebug.Mode.EDITOR_SCRIPT;
 		switch(how.getMode()) {
 		case REMOTE_FILE:
 			name = how.getPath();
@@ -203,17 +202,11 @@ public final class DapSession implements AdapterSession {
 			attached = true;
 			break;
 		default:
-			name = scriptName == null || scriptName.isEmpty() ? "script.fsh" : scriptName;
-			args.put("source", code);
-			args.put("name", name);
-			args.put("args", arguments);
 			break;
 		}
-		if( !own ) {
-			// a script that isn't the editor's stops before its first command
-			args.put("stopOnEntry", true);
-			entryStop = new CompletableFuture<>();
-		}
+		// a script there stops before its first command
+		args.put("stopOnEntry", true);
+		entryStop = new CompletableFuture<>();
 		if( attached ) {
 			get(adapter.attach(new AttachRequestArguments().setExtra(args)));
 		} else {
@@ -221,11 +214,6 @@ public final class DapSession implements AdapterSession {
 		}
 		// (the adapter says when it takes breakpoints; some say so before they answer the launch)
 		initialized.get(30, TimeUnit.SECONDS);
-		if( own ) {
-			syncBreakpoints(breakpoints);
-			get(adapter.configurationDone(new ConfigurationDoneArguments()));
-			return new Started(null, null, -1, null, null);
-		}
 		get(adapter.configurationDone(new ConfigurationDoneArguments()));
 		StoppedEventBody stop;
 		try {
