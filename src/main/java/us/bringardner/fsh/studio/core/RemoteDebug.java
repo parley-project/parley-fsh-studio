@@ -28,9 +28,9 @@ public final class RemoteDebug {
 
 	/** What to debug on the remote machine. */
 	public enum Mode {
-		/** A script file that is there, run there (an adapter started with --listen). */
+		/** A script file that is there, launched there (by an adapter that launches scripts). */
 		REMOTE_FILE("A script file on that machine"),
-		/** A script started there with fsh --wait-for-debugger. */
+		/** A script started there with fshdb --listen. */
 		ATTACH("A script waiting there for a debugger");
 
 		private final String label;
@@ -57,14 +57,12 @@ public final class RemoteDebug {
 	/** What has to be running on the other machine for mode, for the dialogs. */
 	public static String hint(Mode mode) {
 		switch(mode == null ? Mode.REMOTE_FILE : mode) {
-		case REMOTE_FILE:
-			return "On that machine: a DAP adapter, started with --listen address:port. The script is read and run"
-					+" there, and shown here while it is debugged; it stops before its first command.";
 		case ATTACH:
-			return "On that machine: the script, started with fsh --wait-for-debugger address:port script. It is shown"
+			return "On that machine: the script, started with fshdb --listen address:port --suspend script. It is shown"
 					+" here while it is debugged, and stops before its first command.";
 		default:
-			return "";
+			return "On that machine: parley-fsh-dap's server, which launches scripts. The script is read and run"
+					+" there, and shown here while it is debugged; it stops before its first command.";
 		}
 	}
 

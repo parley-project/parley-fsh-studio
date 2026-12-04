@@ -2,6 +2,13 @@
 
 ## 1.1.0 (unreleased)
 
+### Changed (2026-12-04: DapSession on parley-fsh-dap)
+
+- `DapSession` is a client of parley-fsh-dap (`AsyncDapClient`) in place of the old parley-dap one, and the pom depends on
+  parley-fsh-dap instead of parley-dap. A script is launched with `program` and `args` (it was `script`), and one that
+  waits is attached to (`fshdb --listen address:port --suspend script`). `TestDapSession` attaches to a `Debuggee` hosted
+  as `fshdb --listen` hosts it.
+
 ### Removed (2026-12-04: Loupe)
 
 - `LoupeSession` and everything that spoke Loupe are gone, with the parley-loupe and parley-fsh-loupe dependencies

@@ -1,0 +1,185 @@
+/**
+ *	Copyright 2026 Tony Bringardner
+ *
+ *	Licensed under the Apache License, Version 2.0 (the "License"); you may not use this file except in compliance with the License. 
+ *	You may obtain a copy of the License at
+ *
+ *	http://www.apache.org/licenses/LICENSE-2.0
+ *
+ *	Unless required by applicable law or agreed to in writing, software distributed under the License is distributed 
+ *	on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the License for 
+ *	the specific language governing permissions and limitations under the License.
+ */
+package us.bringardner.fsh.studio.core;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.LinkedBlockingQueue;
+import java.util.concurrent.TimeUnit;
+
+import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import us.bringardner.fsh.dap.request.Launch;
+import us.bringardner.fsh.dap.server.Debuggee;
+import us.bringardner.fsh.dap.server.DebuggeeHost;
+import us.bringardner.fsh.dap.server.LaunchSettings;
+import us.bringardner.fsh.debug.Breakpoint;
+import us.bringardner.fsh.studio.core.RemoteDebug.Mode;
+
+/**
+ * {@link DapSession} against parley-fsh-dap's adapter as {@code fshdb --listen} hosts it (a
+ * {@link Debuggee} in a {@link DebuggeeHost} on a loopback socket): the IDE attaches to a script
+ * that waits for it.
+ */
+public class TestDapSession {
+
+	private static final String SCRIPT = "x=1\nfor i in 1 2 3\ndo\n  x=$((x+i))\ndone\nname=\"a b\"\necho \"x is $x [$name] $1\"\nexit 3\n";
+
+	@TempDir
+	Path dir;
+
+	private final BlockingQueue<String> log = new LinkedBlockingQueue<>();
+	private final BlockingQueue<Map<String,Object>> variables = new LinkedBlockingQueue<>();
+	private final StringBuilder output = new StringBuilder();
+	private final ByteArrayOutputStream console = new ByteArrayOutputStream();
+	private AdapterSession session;
+	private DebuggeeHost host;
+	private Debuggee debuggee;
+	private Path script;
+
+	private final AdapterSession.Listener listener = new AdapterSession.Listener() {
+		@Override
+		public void paused(int line, String reason, Map<String,Object> vars) {
+			variables.add(vars);
+			log.add("paused "+line+" "+reason);
+		}
+
+		@Override
+		public void output(String category, String text) {
+			synchronized (output) {
+				output.append(category).append(':').append(text);
+			}
+		}
+
+		@Override
+		public void breakpoint(Breakpoint bp, String status, int line, String message) {
+			log.add("breakpoint "+status+" "+line);
+		}
+
+		@Override
+		public void finished(int exitCode, boolean killed, Exception error) {
+			log.add("finished "+exitCode+(killed ? " killed" : "")+(error == null ? "" : " "+error));
+		}
+	};
+
+	/** Closes the session, then the host and the script. */
+	@AfterEach
+	public void close() throws Exception {
+		if( session != null ) {
+			session.close();
+		}
+		if( host != null ) {
+			host.close();
+		}
+		if( debuggee != null ) {
+			debuggee.close();
+		}
+	}
+
+	/** The script, hosted and waiting for a debugger on a free loopback port. */
+	private RemoteDebug host(String text, String... args) throws Exception {
+		script = dir.resolve("demo.fsh");
+		Files.write(script, text.getBytes(StandardCharsets.UTF_8));
+		Launch launch = new Launch();
+		launch.setAdditionalProperties(Map.of("program", script.toString(), "args", List.of(args)));
+		PrintStream out = new PrintStream(console, true, StandardCharsets.UTF_8);
+		debuggee = new Debuggee(LaunchSettings.from(launch), null, out, out);
+		host = new DebuggeeHost(debuggee);
+		host.listen(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0));
+		return new RemoteDebug("127.0.0.1", host.getPort(), Mode.ATTACH, "");
+	}
+
+	/** The next thing that isn't a breakpoint report. */
+	private String next() throws Exception {
+		for(;;) {
+			String s = log.poll(20, TimeUnit.SECONDS);
+			assertNotNull(s, "nothing happened");
+			if( !s.startsWith("breakpoint ")) {
+				return s;
+			}
+		}
+	}
+
+	private static Breakpoint breakpoint(int line) {
+		Breakpoint bp = new Breakpoint();
+		bp.setLine(line);
+		bp.reset();
+		return bp;
+	}
+
+	private String output() {
+		synchronized (output) {
+			return output.toString();
+		}
+	}
+
+	@Test
+	public void attachesToAScriptThatWaitsAndRunsItToItsEnd() throws Exception {
+		RemoteDebug how = host(SCRIPT, "arg");
+		session = how.connect(listener);
+		assertTrue(session instanceof DapSession);
+		AdapterSession.Started started = session.start(how, "", "", List.of(), List.of());
+
+		// stopped before its first command, with its text and where it is
+		assertTrue(started.isStopped());
+		assertEquals(0, started.getLine());
+		assertEquals(SCRIPT, started.getText());
+		assertEquals(script.toString(), started.getPath());
+		assertNull(started.getNote());
+		assertTrue(session.isPaused());
+
+		// (the IDE sets its breakpoints once the script is stopped, as it does for any script there)
+		session.syncBreakpoints(List.of(breakpoint(6)));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 6 breakpoint", next());
+		Map<String,Object> vars = variables.poll();
+		// values as the IDE shows them: no quotes round a string
+		assertEquals("7", vars.get("x"));
+		assertEquals("a b", vars.get("name"));
+		assertEquals("8", session.evaluate("$((x+1))"));
+		assertEquals("100", session.setVariable("x", "100").get("x"));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 3", next());
+		assertTrue(output().contains("x is 100 [a b] arg"), output());
+	}
+
+	@Test
+	public void stepsOverTheLinesOneByOne() throws Exception {
+		RemoteDebug how = host(SCRIPT, "arg");
+		session = how.connect(listener);
+		AdapterSession.Started started = session.start(how, "", "", List.of(), List.of());
+		assertEquals(0, started.getLine());
+		session.stepOver().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 1 step", next());
+		assertEquals("1", variables.poll().get("x"));
+		session.terminate().get(10, TimeUnit.SECONDS);
+		assertTrue(next().startsWith("finished"));
+		assertFalse(session.isPaused());
+	}
+}

@@ -247,11 +247,11 @@
 			<artifactId>parley-fsh-debug</artifactId>
 			<version>${fsh.version}</version>
 		</dependency>
-		<!-- The Debug Adapter Protocol model (DapSession) -->
+		<!-- The Debug Adapter Protocol for fsh scripts: the client DapSession uses (and, in the tests, the adapter) -->
 		<dependency>
-			<groupId>us.bringardner.parley</groupId>
-			<artifactId>parley-dap</artifactId>
-			<version>${parley.version}</version>
+			<groupId>us.bringardner</groupId>
+			<artifactId>parley-fsh-dap</artifactId>
+			<version>${fsh.version}</version>
 		</dependency>
 		<!-- Used directly: FileSource -->
 		<dependency>

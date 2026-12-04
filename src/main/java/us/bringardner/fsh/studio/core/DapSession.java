@@ -12,11 +12,7 @@
  */
 package us.bringardner.fsh.studio.core;
 
-import us.bringardner.fsh.debug.Breakpoint;
-import java.io.Closeable;
 import java.io.IOException;
-import java.io.InputStream;
-import java.io.OutputStream;
 import java.net.Socket;
 import java.util.ArrayList;
 import java.util.Collection;
@@ -29,47 +25,67 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 
-import us.bringardner.parley.dap.DapConnection;
-import us.bringardner.parley.dap.protocol.AttachRequestArguments;
-import us.bringardner.parley.dap.protocol.Capabilities;
-import us.bringardner.parley.dap.protocol.ConfigurationDoneArguments;
-import us.bringardner.parley.dap.protocol.ContinueArguments;
-import us.bringardner.parley.dap.protocol.DisconnectArguments;
-import us.bringardner.parley.dap.protocol.EvaluateArguments;
-import us.bringardner.parley.dap.protocol.ExitedEventBody;
-import us.bringardner.parley.dap.protocol.IDebugAdapter;
-import us.bringardner.parley.dap.protocol.IDebugClient;
-import us.bringardner.parley.dap.protocol.InitializeRequestArguments;
-import us.bringardner.parley.dap.protocol.LaunchRequestArguments;
-import us.bringardner.parley.dap.protocol.NextArguments;
-import us.bringardner.parley.dap.protocol.OutputEventBody;
-import us.bringardner.parley.dap.protocol.PauseArguments;
-import us.bringardner.parley.dap.protocol.Scope;
-import us.bringardner.parley.dap.protocol.ScopesArguments;
-import us.bringardner.parley.dap.protocol.SetBreakpointsArguments;
-import us.bringardner.parley.dap.protocol.SetBreakpointsResponseBody;
-import us.bringardner.parley.dap.protocol.SetVariableArguments;
-import us.bringardner.parley.dap.protocol.Source;
-import us.bringardner.parley.dap.protocol.SourceArguments;
-import us.bringardner.parley.dap.protocol.SourceBreakpoint;
-import us.bringardner.parley.dap.protocol.StackFrame;
-import us.bringardner.parley.dap.protocol.StackTraceArguments;
-import us.bringardner.parley.dap.protocol.StepInArguments;
-import us.bringardner.parley.dap.protocol.StepOutArguments;
-import us.bringardner.parley.dap.protocol.StoppedEventBody;
-import us.bringardner.parley.dap.protocol.TerminateArguments;
-import us.bringardner.parley.dap.protocol.TerminatedEventBody;
-import us.bringardner.parley.dap.protocol.Variable;
-import us.bringardner.parley.dap.protocol.VariablesArguments;
+import us.bringardner.fsh.dap.base.AbstractDapRequest;
+import us.bringardner.fsh.dap.base.BaseDapResponse;
+import us.bringardner.fsh.dap.base.BaseEvent;
+import us.bringardner.fsh.dap.client.AsyncDapClient;
+import us.bringardner.fsh.dap.client.DapClient;
+import us.bringardner.fsh.dap.event.ContinuedEvent;
+import us.bringardner.fsh.dap.event.ExitedEvent;
+import us.bringardner.fsh.dap.event.InitializedEvent;
+import us.bringardner.fsh.dap.event.OutputEvent;
+import us.bringardner.fsh.dap.event.StoppedEvent;
+import us.bringardner.fsh.dap.event.TerminatedEvent;
+import us.bringardner.fsh.dap.request.Attach;
+import us.bringardner.fsh.dap.request.ConfigurationDone;
+import us.bringardner.fsh.dap.request.Continue;
+import us.bringardner.fsh.dap.request.Disconnect;
+import us.bringardner.fsh.dap.request.Evaluate;
+import us.bringardner.fsh.dap.request.Initialize;
+import us.bringardner.fsh.dap.request.Launch;
+import us.bringardner.fsh.dap.request.Next;
+import us.bringardner.fsh.dap.request.Pause;
+import us.bringardner.fsh.dap.request.Scopes;
+import us.bringardner.fsh.dap.request.SetBreakpoints;
+import us.bringardner.fsh.dap.request.SetVariable;
+import us.bringardner.fsh.dap.request.StackTrace;
+import us.bringardner.fsh.dap.request.StepIn;
+import us.bringardner.fsh.dap.request.StepOut;
+import us.bringardner.fsh.dap.request.Terminate;
+import us.bringardner.fsh.dap.request.Variables;
+import us.bringardner.fsh.dap.response.ContinueResponse;
+import us.bringardner.fsh.dap.response.DisconnectResponse;
+import us.bringardner.fsh.dap.response.EvaluateResponse;
+import us.bringardner.fsh.dap.response.InitializeResponse;
+import us.bringardner.fsh.dap.response.NextResponse;
+import us.bringardner.fsh.dap.response.PauseResponse;
+import us.bringardner.fsh.dap.response.ScopesResponse;
+import us.bringardner.fsh.dap.response.SetBreakpointsResponse;
+import us.bringardner.fsh.dap.response.SourceResponse;
+import us.bringardner.fsh.dap.response.StackTraceResponse;
+import us.bringardner.fsh.dap.response.StepInResponse;
+import us.bringardner.fsh.dap.response.StepOutResponse;
+import us.bringardner.fsh.dap.response.TerminateResponse;
+import us.bringardner.fsh.dap.response.VariablesResponse;
+import us.bringardner.fsh.dap.type.Capabilities;
+import us.bringardner.fsh.dap.type.Scope;
+import us.bringardner.fsh.dap.type.Source;
+import us.bringardner.fsh.dap.type.SourceBreakpoint;
+import us.bringardner.fsh.dap.type.StackFrame;
+import us.bringardner.fsh.dap.type.Variable;
+import us.bringardner.fsh.debug.Breakpoint;
 
 /**
  * The IDE's side of a debugging session in the Debug Adapter Protocol (DAP), for an adapter that
- * speaks DAP on a socket.
+ * speaks DAP on a socket: parley-fsh-dap's, as {@code fshdb --listen} hosts it. It is a UI client
+ * ({@link AsyncDapClient}): the adapter's events arrive when they happen, and a request never
+ * blocks the caller of {@link #resume()} and the other controls.
  * <p>
- * A script's text is shown only if the adapter answers DAP's {@code source} request for a path;
- * otherwise a script that isn't the editor's is debugged without its text being shown, and
- * {@link Started#getNote()} says so. Values come as display text (a string in quotes is shown
- * without them).
+ * A script file there is launched ({@code program}, {@code args}) by an adapter that launches
+ * scripts, and one that waits there is attached to; both stop before their first command.
+ * A script's text is shown only if the adapter answers DAP's {@code source} request for its path;
+ * otherwise it is debugged without its text being shown, and {@link Started#getNote()} says so.
+ * Values come as display text (a string in quotes is shown without them).
  */
 public final class DapSession implements AdapterSession {
 
@@ -77,9 +93,7 @@ public final class DapSession implements AdapterSession {
 	static final int CONNECT_MS = 10000;
 
 	private final Listener listener;
-	private final DapConnection connection;
-	private final IDebugAdapter adapter;
-	private final Closeable[] toClose;
+	private final AsyncDapClient client;
 	private final ExecutorService events = Executors.newSingleThreadExecutor(r -> {
 		Thread t = new Thread(r, "DAP session events");
 		t.setDaemon(true);
@@ -87,7 +101,7 @@ public final class DapSession implements AdapterSession {
 	});
 
 	private final Object lock = new Object();
-	// guarded by lock: what setBreakpoints last sent (so the same list isn't sent again), and its breakpoints in order
+	// guarded by lock: what setBreakpoints last sent (so the same list isn't sent again)
 	private String sentSignature = "";
 	private String name = "script.fsh";
 	private volatile boolean started;
@@ -96,57 +110,29 @@ public final class DapSession implements AdapterSession {
 	private volatile boolean terminating;
 	private volatile boolean attached;
 	private volatile boolean canTerminate;
-	private volatile int thread = 1;
+	private volatile long thread = 1;
 	private volatile Integer exitCode;
 	// while stopped: the top frame, and the scope setVariable changes
-	private volatile Integer topFrame;
-	private volatile Integer variablesReference;
+	private volatile Long topFrame;
+	private volatile Long variablesReference;
 	// set while start waits for the stop before the first command (it is the answer, not an event for the listener)
-	private volatile CompletableFuture<StoppedEventBody> entryStop;
+	private volatile CompletableFuture<StoppedEvent> entryStop;
 	private final CompletableFuture<Void> initialized = new CompletableFuture<>();
 
-	private DapSession(Listener listener, InputStream in, OutputStream out, Closeable... toClose) {
+	private DapSession(Listener listener, Socket socket) throws IOException {
 		this.listener = listener;
-		this.toClose = toClose;
-		this.connection = DapConnection.client(new IDebugClient() {
+		this.client = new AsyncDapClient(new DapClient(socket), new AsyncDapClient.Listener() {
 			@Override
-			public void initialized() {
-				initialized.complete(null);
+			public void event(BaseEvent event) {
+				onEvent(event);
 			}
 
 			@Override
-			public void stopped(StoppedEventBody body) {
-				post(() -> onStopped(body));
-			}
-
-			@Override
-			public void continued(us.bringardner.parley.dap.protocol.ContinuedEventBody body) {
-				paused = false;
-			}
-
-			@Override
-			public void output(OutputEventBody body) {
-				String category = body.getCategory() == null ? "stdout" : body.getCategory();
-				if( body.getOutput() != null && (category.equals("stdout") || category.equals("stderr") || category.equals("console"))) {
-					post(() -> listener.output(category, body.getOutput()));
+			public void closed(Throwable cause) {
+				if( !finished ) {
+					// (asked to end the script: a connection that closes without saying so is the end, not a failure)
+					post(() -> finish(exitCode == null ? -1 : exitCode, terminating, terminating ? null : new IOException("The adapter's connection ended")));
 				}
-			}
-
-			@Override
-			public void exited(ExitedEventBody body) {
-				exitCode = body.getExitCode();
-			}
-
-			@Override
-			public void terminated(TerminatedEventBody body) {
-				post(() -> finish(exitCode == null ? -1 : exitCode, terminating, null));
-			}
-		}, in, out);
-		this.adapter = connection.getAdapter();
-		this.connection.closed().thenRun(() -> {
-			if( !finished ) {
-				// (asked to end the script: a connection that closes without saying so is the end, not a failure)
-				post(() -> finish(exitCode == null ? -1 : exitCode, terminating, terminating ? null : new IOException("The adapter's connection ended")));
 			}
 		});
 	}
@@ -164,7 +150,7 @@ public final class DapSession implements AdapterSession {
 		Socket s = new Socket();
 		try {
 			s.connect(new java.net.InetSocketAddress(host, port), CONNECT_MS);
-			return new DapSession(listener, s.getInputStream(), s.getOutputStream(), s);
+			return new DapSession(listener, s);
 		} catch (IOException | RuntimeException e) {
 			s.close();
 			throw e;
@@ -180,6 +166,16 @@ public final class DapSession implements AdapterSession {
 		}
 	}
 
+	/** Sends the request and waits for its answer (an error response is an exception). */
+	private <T extends BaseDapResponse> T call(AbstractDapRequest request, Class<T> type) throws Exception {
+		return get(client.request(request, type));
+	}
+
+	/** Sends the request; the future completes when it is answered. */
+	private <T extends BaseDapResponse> CompletableFuture<Void> send(AbstractDapRequest request, Class<T> type) {
+		return client.request(request, type).thenApply(r -> null);
+	}
+
 	// ---- starting
 
 	@Override
@@ -188,34 +184,39 @@ public final class DapSession implements AdapterSession {
 			throw new IllegalStateException("Already started");
 		}
 		started = true;
-		Capabilities caps = get(adapter.initialize(new InitializeRequestArguments().setClientID("fshstudio").setClientName("Fsh Studio")
-				.setAdapterID("fsh").setLinesStartAt1(true).setColumnsStartAt1(true).setPathFormat("path")));
+		Initialize init = new Initialize();
+		init.setClientID("fshstudio");
+		init.setClientName("Fsh Studio");
+		init.setAdapterID("fsh");
+		init.setLinesStartAt1(true);
+		init.setColumnsStartAt1(true);
+		init.setPathFormat("path");
+		Capabilities caps = call(init, InitializeResponse.class).getCapabilities();
 		canTerminate = caps != null && Boolean.TRUE.equals(caps.getSupportsTerminateRequest());
 		Map<String,Object> args = new LinkedHashMap<>();
-		switch(how.getMode()) {
-		case REMOTE_FILE:
-			name = how.getPath();
-			args.put("script", name);
-			args.put("args", arguments);
-			break;
-		case ATTACH:
+		if( how.getMode() == RemoteDebug.Mode.ATTACH ) {
 			attached = true;
-			break;
-		default:
-			break;
+		} else {
+			name = how.getPath();
+			args.put("program", name);
+			args.put("args", arguments == null ? List.of() : arguments);
 		}
 		// a script there stops before its first command
 		args.put("stopOnEntry", true);
 		entryStop = new CompletableFuture<>();
 		if( attached ) {
-			get(adapter.attach(new AttachRequestArguments().setExtra(args)));
+			Attach request = new Attach();
+			request.setAdditionalProperties(args);
+			call(request, us.bringardner.fsh.dap.response.AttachResponse.class);
 		} else {
-			get(adapter.launch(new LaunchRequestArguments().setExtra(args)));
+			Launch request = new Launch();
+			request.setAdditionalProperties(args);
+			call(request, us.bringardner.fsh.dap.response.LaunchResponse.class);
 		}
 		// (the adapter says when it takes breakpoints; some say so before they answer the launch)
 		initialized.get(30, TimeUnit.SECONDS);
-		get(adapter.configurationDone(new ConfigurationDoneArguments()));
-		StoppedEventBody stop;
+		call(new ConfigurationDone(), us.bringardner.fsh.dap.response.ConfigurationDoneResponse.class);
+		StoppedEvent stop;
 		try {
 			stop = entryStop.get(30, TimeUnit.SECONDS);
 		} catch (java.util.concurrent.TimeoutException e) {
@@ -234,13 +235,18 @@ public final class DapSession implements AdapterSession {
 		String text = null;
 		String note = null;
 		try {
-			text = get(adapter.source(new SourceArguments().setSource(new Source().setPath(name)).setSourceReference(0))).getContent();
+			us.bringardner.fsh.dap.request.Source request = new us.bringardner.fsh.dap.request.Source();
+			Source source = new Source();
+			source.setPath(name);
+			request.setSource(source);
+			request.setSourceReference(0);
+			text = call(request, SourceResponse.class).getContent();
 		} catch (Exception e) {
 			note = "The adapter at "+how.where()+" doesn't give a script's text over DAP: "+name
 					+" is being debugged, but what the editor shows is its own script";
 		}
 		paused = true;
-		return new Started(name, text, top.getLine() == null ? 0 : top.getLine()-1, vars, note);
+		return new Started(name, text, (int) top.getLine()-1, vars, note);
 	}
 
 	// ---- breakpoints
@@ -252,7 +258,8 @@ public final class DapSession implements AdapterSession {
 		StringBuilder sig = new StringBuilder();
 		for(Breakpoint bp : breakpoints) {
 			if( bp.isEnabled(false) && bp.getLine() >= 0 ) {
-				SourceBreakpoint s = new SourceBreakpoint().setLine(bp.getLine()+1);
+				SourceBreakpoint s = new SourceBreakpoint();
+				s.setLine(bp.getLine()+1);
 				if( bp.isConditional() && bp.getCondition() != null && !bp.getCondition().isBlank()) {
 					s.setCondition(bp.getCondition());
 				}
@@ -271,13 +278,18 @@ public final class DapSession implements AdapterSession {
 			}
 			sentSignature = sig.toString();
 		}
-		SetBreakpointsResponseBody r = get(adapter.setBreakpoints(new SetBreakpointsArguments().setSource(new Source().setPath(name)).setBreakpoints(send)));
-		List<us.bringardner.parley.dap.protocol.Breakpoint> placed = r == null ? null : r.getBreakpoints();
+		SetBreakpoints request = new SetBreakpoints();
+		Source source = new Source();
+		source.setPath(name);
+		request.setSource(source);
+		request.setBreakpoints(send);
+		SetBreakpointsResponse r = call(request, SetBreakpointsResponse.class);
+		List<us.bringardner.fsh.dap.type.Breakpoint> placed = r == null ? null : r.getBreakpoints();
 		for(int i=0; placed != null && i < placed.size() && i < wanted.size(); i++) {
-			us.bringardner.parley.dap.protocol.Breakpoint p = placed.get(i);
+			us.bringardner.fsh.dap.type.Breakpoint p = placed.get(i);
 			Breakpoint bp = wanted.get(i);
-			boolean ok = Boolean.TRUE.equals(p.getVerified());
-			int line = p.getLine() == null ? -1 : p.getLine()-1;
+			boolean ok = p.isVerified();
+			int line = p.getLine() == null ? -1 : (int) (long) p.getLine()-1;
 			String message = p.getMessage();
 			post(() -> listener.breakpoint(bp, ok ? "verified" : "rejected", line, message));
 		}
@@ -288,39 +300,51 @@ public final class DapSession implements AdapterSession {
 	@Override
 	public CompletableFuture<Void> resume() {
 		paused = false;
-		return adapter.continue_(new ContinueArguments().setThreadId(thread)).thenApply(r -> null);
+		Continue request = new Continue();
+		request.setThreadId(thread);
+		return send(request, ContinueResponse.class);
 	}
 
 	@Override
 	public CompletableFuture<Void> stepOver() {
 		paused = false;
-		return adapter.next(new NextArguments().setThreadId(thread));
+		Next request = new Next();
+		request.setThreadId(thread);
+		return send(request, NextResponse.class);
 	}
 
 	@Override
 	public CompletableFuture<Void> stepInto() {
 		paused = false;
-		return adapter.stepIn(new StepInArguments().setThreadId(thread));
+		StepIn request = new StepIn();
+		request.setThreadId(thread);
+		return send(request, StepInResponse.class);
 	}
 
 	@Override
 	public CompletableFuture<Void> stepOut() {
 		paused = false;
-		return adapter.stepOut(new StepOutArguments().setThreadId(thread));
+		StepOut request = new StepOut();
+		request.setThreadId(thread);
+		return send(request, StepOutResponse.class);
 	}
 
 	@Override
 	public CompletableFuture<Void> suspend() {
-		return adapter.pause(new PauseArguments().setThreadId(thread));
+		Pause request = new Pause();
+		request.setThreadId(thread);
+		return send(request, PauseResponse.class);
 	}
 
 	@Override
 	public CompletableFuture<Void> terminate() {
 		terminating = true;
 		if( canTerminate ) {
-			return adapter.terminate(new TerminateArguments());
+			return send(new Terminate(), TerminateResponse.class);
 		}
-		return adapter.disconnect(new DisconnectArguments().setTerminateDebuggee(true));
+		Disconnect request = new Disconnect();
+		request.setTerminateDebuggee(true);
+		return send(request, DisconnectResponse.class);
 	}
 
 	@Override
@@ -330,11 +354,15 @@ public final class DapSession implements AdapterSession {
 
 	@Override
 	public Map<String,Object> setVariable(String variable, String value) throws Exception {
-		Integer scope = variablesReference;
+		Long scope = variablesReference;
 		if( !paused || scope == null ) {
 			throw new IllegalStateException("The script isn't stopped");
 		}
-		get(adapter.setVariable(new SetVariableArguments().setVariablesReference(scope).setName(variable).setValue(value)));
+		SetVariable request = new SetVariable();
+		request.setVariablesReference(scope);
+		request.setArgName(variable);
+		request.setValue(value);
+		call(request, us.bringardner.fsh.dap.response.SetVariableResponse.class);
 		return readVariables(top());
 	}
 
@@ -343,13 +371,38 @@ public final class DapSession implements AdapterSession {
 		if( !paused ) {
 			throw new IllegalStateException("The script isn't stopped");
 		}
-		return unquote(get(adapter.evaluate(new EvaluateArguments().setExpression(expression).setFrameId(topFrame).setContext("repl"))).getResult());
+		Evaluate request = new Evaluate();
+		request.setExpression(expression);
+		request.setFrameId(topFrame);
+		request.setContext("repl");
+		return unquote(call(request, EvaluateResponse.class).getResult());
 	}
 
-	// ---- events (on the session's thread)
+	// ---- events (the reader's thread hands them on to the session's)
 
-	private void onStopped(StoppedEventBody body) {
-		CompletableFuture<StoppedEventBody> entry = entryStop;
+	private void onEvent(BaseEvent event) {
+		if( event instanceof InitializedEvent ) {
+			initialized.complete(null);
+		} else if( event instanceof StoppedEvent ) {
+			StoppedEvent stop = (StoppedEvent) event;
+			post(() -> onStopped(stop));
+		} else if( event instanceof ContinuedEvent ) {
+			paused = false;
+		} else if( event instanceof OutputEvent ) {
+			OutputEvent out = (OutputEvent) event;
+			String category = out.getCategory() == null ? "stdout" : out.getCategory();
+			if( out.getOutput() != null && (category.equals("stdout") || category.equals("stderr") || category.equals("console"))) {
+				post(() -> listener.output(category, out.getOutput()));
+			}
+		} else if( event instanceof ExitedEvent ) {
+			exitCode = (int) ((ExitedEvent) event).getExitCode();
+		} else if( event instanceof TerminatedEvent ) {
+			post(() -> finish(exitCode == null ? -1 : exitCode, terminating, null));
+		}
+	}
+
+	private void onStopped(StoppedEvent body) {
+		CompletableFuture<StoppedEvent> entry = entryStop;
 		if( entry != null && !entry.isDone()) {
 			entry.complete(body);
 			return;
@@ -361,7 +414,7 @@ public final class DapSession implements AdapterSession {
 		Map<String,Object> vars;
 		try {
 			StackFrame top = top();
-			line = top.getLine() == null ? 0 : top.getLine()-1;
+			line = (int) top.getLine()-1;
 			vars = readVariables(top);
 		} catch (Exception e) {
 			if( !finished ) {
@@ -374,7 +427,11 @@ public final class DapSession implements AdapterSession {
 	}
 
 	private StackFrame top() throws Exception {
-		List<StackFrame> frames = get(adapter.stackTrace(new StackTraceArguments().setThreadId(thread).setStartFrame(0).setLevels(1))).getStackFrames();
+		StackTrace request = new StackTrace();
+		request.setThreadId(thread);
+		request.setStartFrame(0L);
+		request.setLevels(1L);
+		List<StackFrame> frames = call(request, StackTraceResponse.class).getStackFrames();
 		if( frames == null || frames.isEmpty()) {
 			throw new IOException("The adapter gave no stack for the stopped script");
 		}
@@ -385,12 +442,14 @@ public final class DapSession implements AdapterSession {
 	/** The variables of the top frame's scopes, except the script's arguments. */
 	private Map<String,Object> readVariables(StackFrame top) throws Exception {
 		Map<String,Object> vars = new TreeMap<>();
-		List<Scope> scopes = get(adapter.scopes(new ScopesArguments().setFrameId(top.getId()))).getScopes();
-		Integer first = null;
-		Integer named = null;
+		Scopes request = new Scopes();
+		request.setFrameId(top.getId());
+		List<Scope> scopes = call(request, ScopesResponse.class).getScopes();
+		Long first = null;
+		Long named = null;
 		for(Scope s : scopes == null ? List.<Scope>of() : scopes) {
 			String n = s.getName() == null ? "" : s.getName().toLowerCase(java.util.Locale.ROOT);
-			if( n.equals("arguments") || s.getVariablesReference() == null || s.getVariablesReference() <= 0 ) {
+			if( n.equals("arguments") || s.getVariablesReference() <= 0 ) {
 				continue;
 			}
 			if( first == null ) {
@@ -399,8 +458,10 @@ public final class DapSession implements AdapterSession {
 			if( n.equals("variables") || n.equals("locals")) {
 				named = s.getVariablesReference();
 			}
-			List<Variable> list = get(adapter.variables(new VariablesArguments().setVariablesReference(s.getVariablesReference()))).getVariables();
-			for(Variable v : list == null ? List.<Variable>of() : list) {
+			Variables list = new Variables();
+			list.setVariablesReference(s.getVariablesReference());
+			List<Variable> variables = call(list, VariablesResponse.class).getVariables();
+			for(Variable v : variables == null ? List.<Variable>of() : variables) {
 				vars.put(v.getName(), unquote(v.getValue()));
 			}
 		}
@@ -454,7 +515,7 @@ public final class DapSession implements AdapterSession {
 	public void close() {
 		boolean tell;
 		synchronized (lock) {
-			tell = started && !finished && !connection.isClosed();
+			tell = started && !finished && client.isOpen();
 			finished = true;
 		}
 		if( !tell ) {
@@ -463,7 +524,9 @@ public final class DapSession implements AdapterSession {
 		}
 		CompletableFuture<Void> told;
 		try {
-			told = adapter.disconnect(new DisconnectArguments().setTerminateDebuggee(!attached));
+			Disconnect request = new Disconnect();
+			request.setTerminateDebuggee(!attached);
+			told = send(request, DisconnectResponse.class);
 		} catch (RuntimeException e) {
 			closeNow();
 			return;
@@ -473,13 +536,10 @@ public final class DapSession implements AdapterSession {
 
 	private void closeNow() {
 		events.shutdownNow();
-		connection.close();
-		for(Closeable c : toClose) {
-			try {
-				c.close();
-			} catch (IOException e) {
-				// closing
-			}
+		try {
+			client.close();
+		} catch (IOException e) {
+			// closing
 		}
 	}
 }

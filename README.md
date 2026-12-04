@@ -98,8 +98,8 @@ the machine, the port, and what to debug there:
 
 | | On the other machine | Here |
 |---|---|---|
-| A script file on that machine | The same adapter | The script is read and run there (give its path there). The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
-| A script waiting there for a debugger | The script itself: `fsh --wait-for-debugger 0.0.0.0:4711 script arguments` (the adapter on fsh's class path) | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
+| A script file on that machine | parley-fsh-dap's server, which launches scripts | The script is read and run there (give its path there). The editor shows it while it is debugged, stopped before its first command: set breakpoints, then Resume |
+| A script waiting there for a debugger | The script itself: `fshdb --listen 0.0.0.0:4711 --suspend script arguments` | The IDE attaches. The editor shows the script, stopped before its first command. Its output stays where it was started |
 
 While the editor shows another machine's script, the window's own script (and its breakpoints)
 is kept, and put back when the session ends; Save and the unsaved-changes question are still
