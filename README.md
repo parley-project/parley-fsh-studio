@@ -19,7 +19,7 @@ Formerly BjlShellIde (`us.bringardner:bjl_shell_ide`).
 
 - Syntax-aware editor with templates, auto-completion and spell checking
 - Run a script or just the selected lines, with output in an embedded console
-- Breakpoints (optionally conditional), variable watchpoints (stop when the script reads a
+- Breakpoints (optionally conditional, or log points that write a message and go on), variable watchpoints (stop when the script reads a
   variable, writes it, or both), step into/over/return, and a variables view where values can
   be edited while paused
 - Parse-tree views of the script

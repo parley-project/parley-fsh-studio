@@ -30,6 +30,10 @@ public final class BreakpointHelp {
 
 	public static final String SPEC_NAME = "Debug Adapter Protocol specification, SourceBreakpoint";
 
+	/** The log message box's tooltip. */
+	public static final String LOG_MESSAGE_HINT = "Makes a log point: when the line is reached (and the expression is true, from the hit number) "
+			+ "the message is written to the log and the script goes on. $name and ${name} are replaced by the variable's value.";
+
 	public static final String TEXT =
 			"This debugger stops as the Debug Adapter Protocol says a debugger does.\n"
 			+ "\n"
@@ -53,6 +57,10 @@ public final class BreakpointHelp {
 			+ "The hits are counted again from 0 on each run.\n"
 			+ "\n"
 			+ "3. With both, it stops only when both say to. With neither, it stops every time the line is reached.\n"
+			+ "\n"
+			+ "4. Log message: with one, the breakpoint is a log point. When the line is reached (and the expression is true, "
+			+ "from the hit number) it writes the message to the log, with $name and ${name} replaced by the variable's value, "
+			+ "and the script goes on without stopping.\n"
 			+ "\n"
 			+ "Reference: "+SPEC_NAME+"\n"
 			+ SPEC_URL+"\n";

@@ -158,6 +158,22 @@ public interface AdapterSession extends Closeable {
 	 * Ends the session. A script a debugger attached to runs on without it; one the session
 	 * started is ended by its adapter.
 	 */
+	/**
+	 * True if the adapter can start the script again from its first command (the script is one it
+	 * launched; a script that belongs to a host, attached to, can't be).
+	 */
+	default boolean canRestart() {
+		return false;
+	}
+
+	/**
+	 * Starts the script again from its first command, with the breakpoints the adapter has. The
+	 * stop before the first command arrives as {@link Listener#paused}.
+	 */
+	default CompletableFuture<Void> restart() {
+		return CompletableFuture.failedFuture(new UnsupportedOperationException("This adapter can't restart the script"));
+	}
+
 	@Override
 	void close();
 }

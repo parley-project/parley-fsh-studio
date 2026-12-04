@@ -23,6 +23,8 @@ import java.io.ByteArrayOutputStream;
 import java.io.PrintStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -37,6 +39,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import us.bringardner.fsh.dap.request.Launch;
+import us.bringardner.fsh.dap.server.DapConnection2;
+import us.bringardner.fsh.dap.server.DapProcessor;
+import us.bringardner.fsh.dap.server.DapServer;
 import us.bringardner.fsh.dap.server.Debuggee;
 import us.bringardner.fsh.dap.server.DebuggeeHost;
 import us.bringardner.fsh.dap.server.LaunchSettings;
@@ -63,6 +68,10 @@ public class TestDapSession {
 	private DebuggeeHost host;
 	private Debuggee debuggee;
 	private Path script;
+	// an adapter that launches scripts (what `launch` asks for), for one connection
+	private ServerSocket launcher;
+	private Thread acceptor;
+	private volatile DapProcessor processor;
 
 	private final AdapterSession.Listener listener = new AdapterSession.Listener() {
 		@Override
@@ -101,6 +110,38 @@ public class TestDapSession {
 		if( debuggee != null ) {
 			debuggee.close();
 		}
+		if( launcher != null ) {
+			launcher.close();
+		}
+		if( acceptor != null ) {
+			acceptor.join(10000);
+		}
+		DapProcessor p = processor;
+		if( p != null ) {
+			p.join(10000);
+			p.getConnection().close();
+		}
+	}
+
+	/** An adapter that launches scripts, on a free loopback port, and the script it will be asked to run. */
+	private RemoteDebug launching(String text) throws Exception {
+		script = dir.resolve("demo.fsh");
+		Files.write(script, text.getBytes(StandardCharsets.UTF_8));
+		launcher = new ServerSocket(0, 1, InetAddress.getLoopbackAddress());
+		acceptor = new Thread(() -> {
+			try {
+				Socket accepted = launcher.accept();
+				DapProcessor p = new DapProcessor();
+				p.setServer(new DapServer());
+				p.setConnection(new DapConnection2(accepted));
+				p.start();
+				processor = p;
+			} catch (Exception e) {
+				// (closed before anything connected)
+			}
+		}, "test adapter acceptor");
+		acceptor.start();
+		return new RemoteDebug("127.0.0.1", launcher.getLocalPort(), Mode.REMOTE_FILE, script.toString());
 	}
 
 	/** The script, hosted and waiting for a debugger on a free loopback port. */
@@ -168,6 +209,48 @@ public class TestDapSession {
 		session.resume().get(10, TimeUnit.SECONDS);
 		assertEquals("finished 3", next());
 		assertTrue(output().contains("x is 100 [a b] arg"), output());
+	}
+
+	@Test
+	public void aScriptTheAdapterLaunchedIsRestartedFromItsFirstCommandWithItsBreakpoints() throws Exception {
+		RemoteDebug how = launching("x=1\nx=2\necho $x\n");
+		session = how.connect(listener);
+		assertFalse(session.canRestart(), "not before it started");
+		session.start(how, "", "", List.of(), List.of());
+		assertTrue(session.canRestart());
+		session.syncBreakpoints(List.of(breakpoint(1)));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 1 breakpoint", next());
+		variables.clear();
+
+		session.restart().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 0 entry", next());
+		assertFalse(variables.poll().containsKey("x"), "nothing has run before the first command");
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 1 breakpoint", next());
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
+	}
+
+	@Test
+	public void aLogPointSaysItsMessageAndTheScriptGoesOn() throws Exception {
+		RemoteDebug how = launching("x=1\nx=2\necho $x\n");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		Breakpoint bp = breakpoint(2);
+		bp.setLogMessage("x is $x");
+		session.syncBreakpoints(List.of(bp));
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
+		assertTrue(output().contains("console:x is 2\n"), output());
+	}
+
+	@Test
+	public void aScriptThatWaitsForADebuggerCantBeRestarted() throws Exception {
+		RemoteDebug how = host(SCRIPT, "arg");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		assertFalse(session.canRestart());
 	}
 
 	@Test

@@ -322,6 +322,11 @@ public class FshStudio extends JFrame  {
 		}
 
 		@Override
+		public void logged(Breakpoint bp, int line, String message) {
+			logBatcher.add("Log (line "+(line+1)+"): "+message+"\n");
+		}
+
+		@Override
 		public void watchpointHit(us.bringardner.fsh.debug.Watchpoint wp, String name, boolean write, Object value) {
 			logBatcher.add("Watchpoint: "+DebugSession.describeHit(name, write, value)+"\n");
 		}
@@ -533,6 +538,9 @@ public class FshStudio extends JFrame  {
 	private JButton debugButton;
 	/** Stop: stops what is running or being debugged; disabled otherwise */
 	private final JButton stopButton = new JButton("");
+
+	/** Restart: starts the script on the adapter again from its first command; enabled only then */
+	private final JButton restartButton = new JButton("");
 
 	private DebugVariablePanel debugVariablePanel;
 
@@ -827,6 +835,11 @@ public class FshStudio extends JFrame  {
 		stopButton.setToolTipText("Stop");
 		stopButton.addActionListener(e->actionStop());
 		executePanel.add(stopButton);
+
+		restartButton.setIcon(ToolbarIcons.large("restart"));
+		restartButton.setToolTipText("Restart: run the script on the adapter again from its first command");
+		restartButton.addActionListener(e->actionRestart());
+		executePanel.add(restartButton);
 		updateRunButtons();
 
 		scriptArgPanel = new JPanel();
@@ -1127,6 +1140,7 @@ public class FshStudio extends JFrame  {
 
 	// ---- Run > Debug Remote...: a script debugged on another machine, through an adapter
 
+	private final JMenuItem restartItem = StandardMenus.item("Restart", null, this::actionRestart);
 	private final JMenuItem debugRemoteItem = StandardMenus.item("Debug Remote...", null, this::actionDebugRemote);
 
 	// the session with the adapter (null: none), and whether its script is stopped
@@ -1332,6 +1346,7 @@ public class FshStudio extends JFrame  {
 		if( started.getNote() != null ) {
 			logBatcher.add(started.getNote()+"\n");
 		}
+		updateRunButtons();
 		if( started.isStopped()) {
 			logBatcher.add("Stopped before the first command, line "+(started.getLine()+1)+": set breakpoints, then Resume\n");
 			adapterPausedAt(started.getLine(), started.getVariables());
@@ -1579,6 +1594,7 @@ public class FshStudio extends JFrame  {
 		run.add(StandardMenus.item("Debug", StandardMenus.keys(KeyEvent.VK_D, shift), ()->actionDebug(true)));
 		run.add(debugRemoteItem);
 		run.add(StandardMenus.item("Stop", KeyEvent.VK_PERIOD, this::actionStop));
+		run.add(restartItem);
 		run.addSeparator();
 		run.add(useSelectedCodeCheckItem);
 		run.add(autoExecuteCheckItem);
@@ -1895,6 +1911,34 @@ public class FshStudio extends JFrame  {
 		debugRemoteItem.setEnabled(!running);
 		executeButton.setEnabled(!running);
 		stopButton.setEnabled(running);
+		us.bringardner.fsh.studio.core.AdapterSession s = adapterSession;
+		boolean restartable = running && s != null && !adapterConnecting && s.canRestart();
+		restartButton.setEnabled(restartable);
+		restartItem.setEnabled(restartable);
+	}
+
+	/** Run > Restart: the adapter starts the script again from its first command (a script it launched); the breakpoints stay. */
+	protected void actionRestart() {
+		us.bringardner.fsh.studio.core.AdapterSession s = adapterSession;
+		if( s == null || adapterConnecting || !s.canRestart() ) {
+			return;
+		}
+		List<Breakpoint> bps = new ArrayList<>(editorPane.getBreakpoints().values());
+		adapterPaused = false;
+		pausedVariables = null;
+		editorPane.removeAllLineHighlights();
+		debugVariablePanel.clearCallStack();
+		logBatcher.add("Restarting...\n");
+		ADAPTER.execute(()->{
+			try {
+				s.syncBreakpoints(bps);
+				s.restart().get();
+			} catch (Exception e) {
+				if( adapterSession == s ) {
+					showError(e, "The adapter couldn't restart the script");
+				}
+			}
+		});
 	}
 
 	/** for the tests: View > Show Debug View, and the view's variables */

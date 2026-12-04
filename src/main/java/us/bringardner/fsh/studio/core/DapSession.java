@@ -110,6 +110,7 @@ public final class DapSession implements AdapterSession {
 	private volatile boolean terminating;
 	private volatile boolean attached;
 	private volatile boolean canTerminate;
+	private volatile boolean canRestart;
 	private volatile long thread = 1;
 	private volatile Integer exitCode;
 	// while stopped: the top frame, and the scope setVariable changes
@@ -193,6 +194,7 @@ public final class DapSession implements AdapterSession {
 		init.setPathFormat("path");
 		Capabilities caps = call(init, InitializeResponse.class).getCapabilities();
 		canTerminate = caps != null && Boolean.TRUE.equals(caps.getSupportsTerminateRequest());
+		canRestart = caps != null && Boolean.TRUE.equals(caps.getSupportsRestartRequest());
 		Map<String,Object> args = new LinkedHashMap<>();
 		if( how.getMode() == RemoteDebug.Mode.ATTACH ) {
 			attached = true;
@@ -249,6 +251,23 @@ public final class DapSession implements AdapterSession {
 		return new Started(name, text, (int) top.getLine()-1, vars, note);
 	}
 
+	@Override
+	public boolean canRestart() {
+		return canRestart && started && !attached && !finished;
+	}
+
+	@Override
+	public CompletableFuture<Void> restart() {
+		if( !canRestart() ) {
+			return CompletableFuture.failedFuture(new IllegalStateException("The script can't be restarted"));
+		}
+		paused = false;
+		topFrame = null;
+		variablesReference = null;
+		// (the stop before its first command arrives as an event, as any stop does)
+		return send(new us.bringardner.fsh.dap.request.Restart(), us.bringardner.fsh.dap.response.RestartResponse.class);
+	}
+
 	// ---- breakpoints
 
 	@Override
@@ -267,9 +286,13 @@ public final class DapSession implements AdapterSession {
 					// (a whole number)
 					s.setHitCondition(String.valueOf(bp.getHitCount()));
 				}
+				if( bp.hasLogMessage() ) {
+					s.setLogMessage(bp.getLogMessage());
+				}
 				wanted.add(bp);
 				send.add(s);
-				sig.append(bp.getId()).append('|').append(s.getLine()).append('|').append(s.getCondition()).append('|').append(s.getHitCondition()).append('\n');
+				sig.append(bp.getId()).append('|').append(s.getLine()).append('|').append(s.getCondition()).append('|').append(s.getHitCondition())
+						.append('|').append(s.getLogMessage()).append('\n');
 			}
 		}
 		synchronized (lock) {

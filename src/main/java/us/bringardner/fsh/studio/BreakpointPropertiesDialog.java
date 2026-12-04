@@ -28,6 +28,7 @@ import javax.swing.Box;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
+import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.JTextArea;
 import javax.swing.JSpinner;
@@ -42,6 +43,7 @@ public class BreakpointPropertiesDialog extends JDialog {
 	private JSpinner hitCountTextField;
 	private boolean cancel;
 	private JTextArea conditionalTextArea;
+	private javax.swing.JTextField logMessageField;
 	private JCheckBox enabledCheckBox;
 	private JCheckBox hitCountCheckBox;
 	private JCheckBox conditionalCheckBox;
@@ -71,7 +73,7 @@ public class BreakpointPropertiesDialog extends JDialog {
 	 */
 	public BreakpointPropertiesDialog() {
 		// (wide enough for OK, Delete and Cancel in a row)
-		setBounds(100, 100, 290, 249);
+		setBounds(100, 100, 290, 311);
 		getContentPane().setLayout(new BorderLayout());
 		contentPanel.setBorder(new EmptyBorder(5, 5, 5, 5));
 		getContentPane().add(contentPanel, BorderLayout.CENTER);
@@ -135,6 +137,15 @@ public class BreakpointPropertiesDialog extends JDialog {
 		conditionalTextArea.setLineWrap(true);
 		conditionalTextArea.setBorder(javax.swing.BorderFactory.createLineBorder(java.awt.Color.LIGHT_GRAY));
 		contentPanel.add(conditionalTextArea);
+
+		JLabel logLabel = new JLabel("Log message (the script doesn't stop):");
+		logLabel.setBounds(6, 188, 268, 18);
+		contentPanel.add(logLabel);
+
+		logMessageField = new javax.swing.JTextField();
+		logMessageField.setToolTipText(BreakpointHelp.LOG_MESSAGE_HINT);
+		logMessageField.setBounds(6, 208, 268, 26);
+		contentPanel.add(logMessageField);
 
 		JPanel buttonPane = new JPanel();
 		buttonPane.setLayout(new FlowLayout(FlowLayout.CENTER));
@@ -210,6 +221,7 @@ public class BreakpointPropertiesDialog extends JDialog {
 		conditionalCheckBox.setSelected(bp.isConditional());
 		conditionalTextArea.setText(bp.getCondition());
 		setConditionEnabled(bp.isConditional());
+		logMessageField.setText(bp.getLogMessage());
 		setModal(true);
 		setLocation(x, y);
 		setVisible(true);
@@ -229,6 +241,7 @@ public class BreakpointPropertiesDialog extends JDialog {
 			}
 			bp.setConditional(conditionalCheckBox.isSelected());
 			bp.setCondition(conditionalTextArea.getText());
+			bp.setLogMessage(logMessageField.getText().trim());
 		}
 		
 		return !cancel;
