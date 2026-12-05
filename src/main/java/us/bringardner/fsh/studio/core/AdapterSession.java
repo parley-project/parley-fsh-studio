@@ -193,6 +193,21 @@ public interface AdapterSession extends Closeable {
 	/** The value of an expression (such as $x or ${a[1]}) in the stopped script's top frame. */
 	String evaluate(String expression) throws Exception;
 
+	/** Whether {@link #setExpression} can be used (the adapter says it can set a variable by name). */
+	default boolean canSetExpression() {
+		return false;
+	}
+
+	/**
+	 * Sets a variable, or an element of an array as name[key], while the script is stopped; the variable is made if it isn't set yet.
+	 * @param value the new value's text, read as the variable's type (a new variable's is text)
+	 * @return the script's variables as they are now
+	 * @throws IllegalArgumentException (or an adapter's error) saying why it can't be set
+	 */
+	default Map<String,Object> setExpression(String expression, String value) throws Exception {
+		throw new UnsupportedOperationException("This adapter can't set a variable by name");
+	}
+
 	/**
 	 * Ends the session. A script a debugger attached to runs on without it; one the session
 	 * started is ended by its adapter.

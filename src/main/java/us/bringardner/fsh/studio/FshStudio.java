@@ -1334,6 +1334,19 @@ public class FshStudio extends JFrame  {
 				}
 				adapterConnecting = false;
 				adapterSession = session;
+				// (whether the adapter can set a variable by name is known once the session has started: it says so then)
+				debugVariablePanel.setExpressionSetter((expression, value)->{
+					if( adapterSession != session || !adapterPaused ) {
+						return java.util.concurrent.CompletableFuture.failedFuture(new IllegalStateException("The script isn't stopped"));
+					}
+					return java.util.concurrent.CompletableFuture.supplyAsync(()->{
+						try {
+							return session.setExpression(expression, value);
+						} catch (Exception e) {
+							throw new java.util.concurrent.CompletionException(e);
+						}
+					}, ADAPTER);
+				});
 				logBatcher.add("Debugging on "+how.where()+"\n");
 				ADAPTER.execute(()->{
 					us.bringardner.fsh.studio.core.AdapterSession.Started started;
@@ -1433,6 +1446,7 @@ public class FshStudio extends JFrame  {
 		}
 		adapterPaused = false;
 		adapterConnecting = false;
+		debugVariablePanel.setExpressionSetter(null);
 		debugVariablePanel.clearCallStack();
 		session.close();
 		RemoteView view = remoteView;

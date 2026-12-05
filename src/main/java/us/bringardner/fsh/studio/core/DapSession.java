@@ -115,6 +115,7 @@ public final class DapSession implements AdapterSession {
 	private String sentWatchSignature = "";
 	private volatile boolean canTerminate;
 	private volatile boolean canRestart;
+	private volatile boolean canSetExpression;
 	private volatile long thread = 1;
 	private volatile Integer exitCode;
 	// while stopped: the top frame, and the scope setVariable changes
@@ -206,6 +207,7 @@ public final class DapSession implements AdapterSession {
 		canTerminate = caps != null && Boolean.TRUE.equals(caps.getSupportsTerminateRequest());
 		canRestart = caps != null && Boolean.TRUE.equals(caps.getSupportsRestartRequest());
 		canWatch = caps != null && Boolean.TRUE.equals(caps.getSupportsDataBreakpoints());
+		canSetExpression = caps != null && Boolean.TRUE.equals(caps.getSupportsSetExpression());
 		Map<String,Object> args = new LinkedHashMap<>();
 		if( how.getMode() == RemoteDebug.Mode.ATTACH ) {
 			attached = true;
@@ -437,6 +439,27 @@ public final class DapSession implements AdapterSession {
 		request.setArgName(variable);
 		request.setValue(value);
 		call(request, us.bringardner.fsh.dap.response.SetVariableResponse.class);
+		return readVariables(top());
+	}
+
+	@Override
+	public boolean canSetExpression() {
+		return canSetExpression;
+	}
+
+	@Override
+	public Map<String,Object> setExpression(String expression, String value) throws Exception {
+		if( !paused || topFrame == null ) {
+			throw new IllegalStateException("The script isn't stopped");
+		}
+		if( !canSetExpression ) {
+			throw new UnsupportedOperationException("This adapter can't set a variable by name");
+		}
+		us.bringardner.fsh.dap.request.SetExpression request = new us.bringardner.fsh.dap.request.SetExpression();
+		request.setExpression(expression);
+		request.setValue(value);
+		request.setFrameId(topFrame);
+		call(request, us.bringardner.fsh.dap.response.SetExpressionResponse.class);
 		return readVariables(top());
 	}
 

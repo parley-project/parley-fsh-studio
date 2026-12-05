@@ -272,6 +272,32 @@ public class TestDapSession {
 	}
 
 	@Test
+	public void aVariableIsSetByNameWhileTheScriptIsStopped() throws Exception {
+		RemoteDebug how = launching("x=1\ny=2\necho $x $y $z\n");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		assertTrue(session.canSetExpression());
+		session.stepOver().get(10, TimeUnit.SECONDS);
+		assertEquals("paused 1 step", next());
+		// x is set (a number stays one), z is made
+		Map<String,Object> now = session.setExpression("x", "5");
+		assertEquals("5", String.valueOf(now.get("x")));
+		now = session.setExpression("z", "hello");
+		assertEquals("hello", String.valueOf(now.get("z")));
+		IllegalArgumentException wrong = null;
+		try {
+			session.setExpression("1bad", "x");
+		} catch (Exception e) {
+			assertTrue(e.getMessage().contains("1bad"), e.getMessage());
+			wrong = new IllegalArgumentException();
+		}
+		assertNotNull(wrong, "a name that isn't a variable is refused");
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
+		assertTrue(output().contains("console:5 2 hello") || output().contains("stdout:5 2 hello"), output());
+	}
+
+	@Test
 	public void aLogPointSaysItsMessageAndTheScriptGoesOn() throws Exception {
 		RemoteDebug how = launching("x=1\nx=2\necho $x\n");
 		session = how.connect(listener);

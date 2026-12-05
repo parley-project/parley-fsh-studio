@@ -17,6 +17,7 @@ import us.bringardner.fsh.debug.DebugVariables;
 import us.bringardner.fsh.debug.Watchpoint;
 import us.bringardner.fsh.studio.core.CallStack;
 import us.bringardner.fsh.studio.core.SyntaxNode;
+import us.bringardner.fsh.studio.core.VariableExpression;
 
 import java.awt.BorderLayout;
 import java.awt.Component;
@@ -331,20 +332,54 @@ public class DebugVariablePanel extends JPanel  {
 					showMenu(e);
 				}
 
-				// right-click: watch the variable
+				// right-click: watch the variable, or set one by name
 				private void showMenu(MouseEvent e) {
 					int viewRow = table.rowAtPoint(e.getPoint());
-					if( !e.isPopupTrigger() || viewRow < 0 ) {
+					if( !e.isPopupTrigger() ) {
 						return;
 					}
-					table.setRowSelectionInterval(viewRow, viewRow);
-					Variable v = rows.get(table.convertRowIndexToModel(viewRow));
 					javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-					javax.swing.JMenuItem watch = new javax.swing.JMenuItem("Watch "+v.getName()+"...");
-					watch.setEnabled(Watchpoint.isValidName(v.getName()));
-					watch.addActionListener(a->addWatchpoint(v.getName()));
-					menu.add(watch);
-					menu.show(table, e.getX(), e.getY());
+					String name = "";
+					if( viewRow >= 0 ) {
+						table.setRowSelectionInterval(viewRow, viewRow);
+						Variable v = rows.get(table.convertRowIndexToModel(viewRow));
+						name = v.getName();
+						javax.swing.JMenuItem watch = new javax.swing.JMenuItem("Watch "+v.getName()+"...");
+						watch.setEnabled(Watchpoint.isValidName(v.getName()));
+						watch.addActionListener(a->addWatchpoint(v.getName()));
+						menu.add(watch);
+					}
+					String preset = name;
+					javax.swing.JMenuItem set = new javax.swing.JMenuItem("Set Variable...");
+					set.setToolTipText("Set a variable by its name, or an array's element as name[key]; a variable that isn't set yet is made");
+					set.setEnabled(canSet());
+					set.addActionListener(a->setVariableByName(preset));
+					menu.add(set);
+					menu.show(e.getComponent(), e.getX(), e.getY());
+				}
+			});
+			// (right-click below the last row, or in an empty table: Set Variable...)
+			scrollPane.getViewport().addMouseListener(new MouseAdapter() {
+				@Override
+				public void mousePressed(MouseEvent e) {
+					showEmptyMenu(e);
+				}
+
+				@Override
+				public void mouseReleased(MouseEvent e) {
+					showEmptyMenu(e);
+				}
+
+				private void showEmptyMenu(MouseEvent e) {
+					if( !e.isPopupTrigger() ) {
+						return;
+					}
+					javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
+					javax.swing.JMenuItem set = new javax.swing.JMenuItem("Set Variable...");
+					set.setEnabled(canSet());
+					set.addActionListener(a->setVariableByName(""));
+					menu.add(set);
+					menu.show(e.getComponent(), e.getX(), e.getY());
 				}
 			});
 		}
@@ -932,6 +967,83 @@ public class DebugVariablePanel extends JPanel  {
 	java.util.Collection<String> variableNames() {
 		Map<String,Object> vars = startVariables != null ? startVariables : variableSnapshot;
 		return vars == null ? java.util.List.of() : new ArrayList<>(vars.keySet());
+	}
+
+	/** Sets a variable of a script that runs on another machine: the expression, the value's text, and the script's variables after. */
+	interface ExpressionSetter {
+		CompletableFuture<Map<String,Object>> set(String expression, String value);
+	}
+
+	private ExpressionSetter expressionSetter;
+
+	/** For a script debugged on another machine: how Set Variable... reaches it (null when there is none). */
+	public void setExpressionSetter(ExpressionSetter setter) {
+		this.expressionSetter = setter;
+	}
+
+	/** Set Variable... can be used: the script is stopped and the top frame is shown. */
+	private boolean canSet() {
+		return shownFrame == 0 && (ctx != null || expressionSetter != null);
+	}
+
+	/** Asks for a variable's name (or name[key]) and its new value, and sets it. */
+	private void setVariableByName(String name) {
+		if( !canSet() ) {
+			return;
+		}
+		javax.swing.JTextField nameField = new javax.swing.JTextField(name, 20);
+		javax.swing.JTextField valueField = new javax.swing.JTextField(20);
+		JPanel form = new JPanel(new java.awt.GridLayout(0, 2, 6, 6));
+		form.add(new javax.swing.JLabel("Variable (or name[key])"));
+		form.add(nameField);
+		form.add(new javax.swing.JLabel("Value"));
+		form.add(valueField);
+		valueField.addAncestorListener(new javax.swing.event.AncestorListener() {
+			@Override
+			public void ancestorAdded(javax.swing.event.AncestorEvent event) {
+				// (the field to fill in: the value if the name is already there)
+				(name.isEmpty() ? nameField : valueField).requestFocusInWindow();
+			}
+
+			@Override
+			public void ancestorRemoved(javax.swing.event.AncestorEvent event) {
+			}
+
+			@Override
+			public void ancestorMoved(javax.swing.event.AncestorEvent event) {
+			}
+		});
+		if( javax.swing.JOptionPane.showConfirmDialog(this, form, "Set Variable", javax.swing.JOptionPane.OK_CANCEL_OPTION,
+				javax.swing.JOptionPane.PLAIN_MESSAGE) != javax.swing.JOptionPane.OK_OPTION ) {
+			return;
+		}
+		String expression = nameField.getText().trim();
+		String value = valueField.getText();
+		if( expression.isEmpty() ) {
+			return;
+		}
+		if( ctx != null ) {
+			try {
+				VariableExpression.set(ctx, expression, value);
+			} catch (RuntimeException e) {
+				javax.swing.JOptionPane.showMessageDialog(this, e.getMessage(), "Set Variable", javax.swing.JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			// the script is paused, so its variables can be read here
+			variableSnapshot = ctx.getVariables();
+			createNodes();
+			return;
+		}
+		expressionSetter.set(expression, value).whenComplete((vars, error)->javax.swing.SwingUtilities.invokeLater(()->{
+			if( error != null ) {
+				Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
+				javax.swing.JOptionPane.showMessageDialog(this, cause.getMessage() == null ? cause.toString() : cause.getMessage(),
+						"Set Variable", javax.swing.JOptionPane.WARNING_MESSAGE);
+				return;
+			}
+			variableSnapshot = vars;
+			createNodes();
+		}));
 	}
 
 	/** True while the User Variables tab shows a caller's variables, which can't be changed. */

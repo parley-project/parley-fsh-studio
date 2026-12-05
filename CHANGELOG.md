@@ -2,6 +2,14 @@
 
 ## 1.1.0 (unreleased)
 
+### Added (2026-12-05: Set Variable)
+
+- "Set Variable..." in the right-click menu of the debug view's variable tables (on a variable, or below the last one): sets a variable by name,
+  or an array's element as `name[key]`, while the script is stopped. A variable that isn't set yet is made; one that is keeps its type.
+  It works for a script run here (`VariableExpression`) and for one debugged on another machine (DAP `setExpression`,
+  `AdapterSession.setExpression`). Not used: `completions`, since the script is read-only while it is debugged and the
+  fields that take variable names already complete from the names the debug view shows.
+
 ### Fixed (2026-12-05: Step Into on a remote line with several statements)
 
 - In Debug Remote, Step Into highlights just the statement it stopped at, as a local run does, and not the whole line. The adapter's
