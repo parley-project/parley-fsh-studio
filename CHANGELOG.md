@@ -2,12 +2,13 @@
 
 ## 1.1.0 (unreleased)
 
-### Added (2026-12-05: Run Settings)
+### Added (2026-12-05: Working Directory)
 
-- Run > Run Settings... changes the script's arguments and working directory, and saves them to a run settings file or loads them
-  from one (the format `fshdb --settings` reads). A script debugged on another machine is started with both
-  (`launch` carries `args` and `cwd`; `AdapterSession.start` has the working directory). The working directory is kept with the script's
-  other run settings, and a local Run uses it too.
+- A Working Directory field next to the script's arguments: where the script starts, on the machine it runs on (no Browse). It is kept
+  with the script's other run settings, a local Run uses it, and a script debugged on another machine is started with it
+  (`launch` carries `args` and `cwd`; `AdapterSession.start` has the working directory).
+- Run > Save Run Settings to File... and Load Run Settings from File...: the arguments, working directory and redirects in a file
+  (the format `fshdb --settings` reads).
 - The debug view's new Run Settings tab shows the arguments and working directory the script was started with (read-only);
   "not reported" for a script that was already waiting for a debugger.
 
