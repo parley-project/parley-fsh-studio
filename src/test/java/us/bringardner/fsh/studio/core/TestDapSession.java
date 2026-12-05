@@ -81,6 +81,12 @@ public class TestDapSession {
 		}
 
 		@Override
+		public void paused(int line, int column, int length, String reason, Map<String,Object> vars) {
+			log.add("statement "+line+" "+column+" "+length);
+			paused(line, reason, vars);
+		}
+
+		@Override
 		public void output(String category, String text) {
 			synchronized (output) {
 				output.append(category).append(':').append(text);
@@ -251,6 +257,18 @@ public class TestDapSession {
 		session.resume().get(10, TimeUnit.SECONDS);
 		assertEquals("finished 0", next());
 		assertTrue(output().contains(work.toString()), output());
+	}
+
+	@Test
+	public void stepIntoTellsWhereTheStatementIsWhenTheLineHasSeveral() throws Exception {
+		RemoteDebug how = launching("x=1; y=2; z=3\necho $x\n");
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), List.of());
+		// (the entry: the whole line)
+		session.stepInto().get(10, TimeUnit.SECONDS);
+		// y=2 is 5 characters in and 3 long (lines count from 0)
+		assertEquals("statement 0 5 3", next());
+		assertEquals("paused 0 step", next());
 	}
 
 	@Test

@@ -47,6 +47,16 @@ public interface AdapterSession extends Closeable {
 		void breakpoint(Breakpoint bp, String status, int line, String message);
 
 		/**
+		 * The script stopped where Step Into reached one statement of a line that has several: the same as
+		 * {@link #paused(int, String, Map)}, with where the statement is on the line. By default only the line is told.
+		 * @param column the statement's start on the line, 0-based
+		 * @param length how many characters it covers
+		 */
+		default void paused(int line, int column, int length, String reason, Map<String,Object> variables) {
+			paused(line, reason, variables);
+		}
+
+		/**
 		 * A watchpoint stopped the script (told before {@link #paused}).
 		 * @param description what happened, such as `count written (value: 5)`
 		 */

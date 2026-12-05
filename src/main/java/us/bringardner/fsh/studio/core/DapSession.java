@@ -486,8 +486,9 @@ public final class DapSession implements AdapterSession {
 		}
 		int line;
 		Map<String,Object> vars;
+		StackFrame top;
 		try {
-			StackFrame top = top();
+			top = top();
 			line = (int) top.getLine()-1;
 			vars = readVariables(top);
 		} catch (Exception e) {
@@ -500,7 +501,15 @@ public final class DapSession implements AdapterSession {
 		if( "data breakpoint".equals(body.getReason()) && body.getDescription() != null ) {
 			listener.watchpointHit(body.getDescription());
 		}
-		listener.paused(line, body.getReason() == null ? "pause" : body.getReason(), vars);
+		String reason = body.getReason() == null ? "pause" : body.getReason();
+		// (a frame that covers part of its line: the one statement Step Into stopped at; columns start at 1, as init asked)
+		Long endColumn = top.getEndColumn();
+		if( endColumn != null && top.getColumn() >= 1 && endColumn > top.getColumn()
+				&& (top.getEndLine() == null || top.getEndLine() == top.getLine()) ) {
+			listener.paused(line, (int) top.getColumn()-1, (int) (endColumn-top.getColumn()), reason, vars);
+		} else {
+			listener.paused(line, reason, vars);
+		}
 	}
 
 	private StackFrame top() throws Exception {

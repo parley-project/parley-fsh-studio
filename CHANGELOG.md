@@ -2,6 +2,12 @@
 
 ## 1.1.0 (unreleased)
 
+### Fixed (2026-12-05: Step Into on a remote line with several statements)
+
+- In Debug Remote, Step Into highlights just the statement it stopped at, as a local run does, and not the whole line. The adapter's
+  top stack frame covers the statement (`column`, `endColumn`); `AdapterSession.Listener.paused(line, column, length, ...)` tells where.
+  Needs the adapter from parley-fsh-dap with this change (an older one still highlights the whole line).
+
 ### Added (2026-12-05: Working Directory)
 
 - A Working Directory field next to the script's arguments: where the script starts, on the machine it runs on (no Browse). It is kept

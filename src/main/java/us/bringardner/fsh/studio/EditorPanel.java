@@ -229,6 +229,18 @@ public class EditorPanel extends JPanel {
 	 * @return false if it couldn't be (the line has changed): highlight the whole line instead
 	 */
 	public boolean addStatementHighlight(int line, int column, int length, String text, Color color) {
+		return highlightStatement(line, column, length, text, color);
+	}
+
+	/**
+	 * As {@link #addStatementHighlight}, for a statement whose text isn't known here (another machine's script, shown as it
+	 * was sent): only that the line has room for it is checked.
+	 */
+	public boolean addStatementHighlight(int line, int column, int length, Color color) {
+		return highlightStatement(line, column, length, null, color);
+	}
+
+	private boolean highlightStatement(int line, int column, int length, String text, Color color) {
 		removeStatementHighlight();
 		try {
 			if( line < 0 || line >= editorPane.getLineCount()) {
@@ -236,7 +248,7 @@ public class EditorPanel extends JPanel {
 			}
 			int start = editorPane.getLineStartOffset(line)+column;
 			int end = start+length;
-			if( column < 0 || end > editorPane.getLineEndOffset(line) || !editorPane.getText(start, length).equals(text)) {
+			if( column < 0 || end > editorPane.getLineEndOffset(line) || (text != null && !editorPane.getText(start, length).equals(text))) {
 				return false;
 			}
 			statementHighlight = editorPane.getHighlighter().addHighlight(start, end,

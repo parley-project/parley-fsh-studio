@@ -1267,7 +1267,12 @@ public class FshStudio extends JFrame  {
 		us.bringardner.fsh.studio.core.AdapterSession.Listener listener = new us.bringardner.fsh.studio.core.AdapterSession.Listener() {
 			@Override
 			public void paused(int line, String reason, Map<String,Object> variables) {
-				SwingUtilities.invokeLater(()->adapterPausedAt(line, variables));
+				SwingUtilities.invokeLater(()->adapterPausedAt(line, -1, 0, variables));
+			}
+
+			@Override
+			public void paused(int line, int column, int length, String reason, Map<String,Object> variables) {
+				SwingUtilities.invokeLater(()->adapterPausedAt(line, column, length, variables));
 			}
 
 			@Override
@@ -1373,11 +1378,12 @@ public class FshStudio extends JFrame  {
 		updateRunButtons();
 		if( started.isStopped()) {
 			logBatcher.add("Stopped before the first command, line "+(started.getLine()+1)+": set breakpoints, then Resume\n");
-			adapterPausedAt(started.getLine(), started.getVariables());
+			adapterPausedAt(started.getLine(), -1, 0, started.getVariables());
 		}
 	}
 
-	private void adapterPausedAt(int line, Map<String,Object> variables) {
+	/** @param column where the statement Step Into stopped at starts on the line (0-based), or -1 for the whole line */
+	private void adapterPausedAt(int line, int column, int length, Map<String,Object> variables) {
 		if( adapterSession == null ) {
 			return;
 		}
@@ -1386,10 +1392,13 @@ public class FshStudio extends JFrame  {
 		logBatcher.flush();
 		editorPane.removeAllLineHighlights();
 		if( line >= 0 ) {
-			try {
-				editorPane.addLineHighlight(line, EditorColors.debugLine());
-			} catch (BadLocationException e) {
-				// (a line the editor doesn't have: a sourced file's)
+			// (just the statement Step Into stopped at, when the line has others; else, or if the line isn't as the adapter said, all of it)
+			if( column < 0 || !editorPane.addStatementHighlight(line, column, length, EditorColors.debugLine()) ) {
+				try {
+					editorPane.addLineHighlight(line, EditorColors.debugLine());
+				} catch (BadLocationException e) {
+					// (a line the editor doesn't have: a sourced file's)
+				}
 			}
 			editorPane.showLine(line);
 		}
