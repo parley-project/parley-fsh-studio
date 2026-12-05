@@ -865,7 +865,7 @@ public class DebugVariablePanel extends JPanel  {
 	 */
 	private String askValue(Component parent, Variable v) {
 		// (an array one element to a line; one that can't be changed that way is only shown)
-		String problem = DebugVariables.editProblem(v.getValue());
+		String problem = editProblem(v);
 		String title = problem == null ? v.getName() : v.getName()+" (can't be changed here: "+problem+")";
 		String shown = DebugVariables.editText(v.getValue());
 		while( true ) {
@@ -888,6 +888,11 @@ public class DebugVariablePanel extends JPanel  {
 	private void editVariable(Component parent, Variable v) {
 		String text = askValue(parent, v);
 		if( text == null || !canEdit() ) {
+			return;
+		}
+		if( ctx == null ) {
+			// (the script is on another machine: the adapter reads the text as the variable's type)
+			setOnAdapter(v.getName(), text);
 			return;
 		}
 		try {
@@ -1034,6 +1039,11 @@ public class DebugVariablePanel extends JPanel  {
 			createNodes();
 			return;
 		}
+		setOnAdapter(expression, value);
+	}
+
+	/** Sets a variable of the script on another machine, then shows its variables as they are. */
+	private void setOnAdapter(String expression, String value) {
 		expressionSetter.set(expression, value).whenComplete((vars, error)->javax.swing.SwingUtilities.invokeLater(()->{
 			if( error != null ) {
 				Throwable cause = error instanceof java.util.concurrent.CompletionException && error.getCause() != null ? error.getCause() : error;
@@ -1046,9 +1056,20 @@ public class DebugVariablePanel extends JPanel  {
 		}));
 	}
 
+	// a script on another machine tells an array only by how many elements it has
+	private static final java.util.regex.Pattern REMOTE_ARRAY = java.util.regex.Pattern.compile("(associative )?array\\[\\d+\\]");
+
+	/** Why a value can't be edited as text here, or null. */
+	private String editProblem(Variable v) {
+		if( ctx == null && v.getValue() instanceof String && REMOTE_ARRAY.matcher((String) v.getValue()).matches() ) {
+			return "set its elements with Set Variable..., as name[key]";
+		}
+		return DebugVariables.editProblem(v.getValue());
+	}
+
 	/** True while the User Variables tab shows a caller's variables, which can't be changed. */
 	private boolean canEdit() {
-		return ctx != null && shownFrame == 0;
+		return canSet();
 	}
 
 	/**

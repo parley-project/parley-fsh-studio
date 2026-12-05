@@ -9,6 +9,9 @@
   It works for a script run here (`VariableExpression`) and for one debugged on another machine (DAP `setExpression`,
   `AdapterSession.setExpression`). Not used: `completions`, since the script is read-only while it is debugged and the
   fields that take variable names already complete from the names the debug view shows.
+- A double-click on a value in the debug view edits it for a script debugged on another machine too (it was only for a local script):
+  the text is sent with `setExpression`, which reads it as the variable's type. An array there is only shown as `array[n]`, so its elements
+  are set with Set Variable..., as `name[key]`.
 
 ### Fixed (2026-12-05: Step Into on a remote line with several statements)
 
