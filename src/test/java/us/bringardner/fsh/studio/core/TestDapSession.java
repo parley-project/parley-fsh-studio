@@ -243,6 +243,17 @@ public class TestDapSession {
 	}
 
 	@Test
+	public void aLaunchedScriptStartsInTheWorkingDirectoryItWasGiven() throws Exception {
+		RemoteDebug how = launching("pwd\n");
+		Path work = Files.createDirectory(dir.resolve("work"));
+		session = how.connect(listener);
+		session.start(how, "", "", List.of(), work.toString(), List.of());
+		session.resume().get(10, TimeUnit.SECONDS);
+		assertEquals("finished 0", next());
+		assertTrue(output().contains(work.toString()), output());
+	}
+
+	@Test
 	public void aLogPointSaysItsMessageAndTheScriptGoesOn() throws Exception {
 		RemoteDebug how = launching("x=1\nx=2\necho $x\n");
 		session = how.connect(listener);

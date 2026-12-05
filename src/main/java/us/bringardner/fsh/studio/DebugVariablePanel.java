@@ -34,6 +34,7 @@ import java.util.function.IntFunction;
 import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
+import javax.swing.JTextField;
 import javax.swing.JScrollPane;
 import javax.swing.JTabbedPane;
 import javax.swing.JTable;
@@ -637,10 +638,62 @@ public class DebugVariablePanel extends JPanel  {
 		watchPanel.add(new JScrollPane(watchpointsTable), BorderLayout.CENTER);
 		tabbedPane.addTab("Watchpoints", null, watchPanel, "Stop when the script reads or writes a variable");
 
+		tabbedPane.addTab(RUN_SETTINGS_TAB, null, runSettingsPanel(), "What the script was started with (Run > Run Settings...)");
+
 		JScrollPane treeScrollPane = new JScrollPane();
 		tabbedPane.addTab("AS Tree", null, treeScrollPane, null);
 		treeView = new FshTreeViewPanel();
 		treeScrollPane.setViewportView(treeView);
+	}
+
+	/** Shown where the adapter doesn't say what the script was started with (a script that waits for a debugger). */
+	static final String NOT_REPORTED = "not reported";
+	static final String RUN_SETTINGS_TAB = "Run Settings";
+	private final JTextField runArguments = readOnlyField();
+	private final JTextField runWorkingDirectory = readOnlyField();
+
+	private static JTextField readOnlyField() {
+		JTextField f = new JTextField(30);
+		f.setEditable(false);
+		return f;
+	}
+
+	private JPanel runSettingsPanel() {
+		JPanel grid = new JPanel(new java.awt.GridBagLayout());
+		java.awt.GridBagConstraints c = new java.awt.GridBagConstraints();
+		c.insets = new java.awt.Insets(4, 6, 4, 6);
+		c.anchor = java.awt.GridBagConstraints.WEST;
+		c.gridx = 0;
+		c.gridy = 0;
+		grid.add(new javax.swing.JLabel("Arguments"), c);
+		c.gridx = 1;
+		c.weightx = 1;
+		c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+		grid.add(runArguments, c);
+		c.gridx = 0;
+		c.gridy = 1;
+		c.weightx = 0;
+		c.fill = java.awt.GridBagConstraints.NONE;
+		grid.add(new javax.swing.JLabel("Working directory"), c);
+		c.gridx = 1;
+		c.weightx = 1;
+		c.fill = java.awt.GridBagConstraints.HORIZONTAL;
+		grid.add(runWorkingDirectory, c);
+		JPanel top = new JPanel(new BorderLayout());
+		top.add(grid, BorderLayout.NORTH);
+		return top;
+	}
+
+	/**
+	 * What the script was started with, read-only. A null is shown as "not reported"; a blank working
+	 * directory as "(none given)".
+	 * @param arguments the arguments as one line, or null
+	 * @param workingDirectory the working directory, "" for none, or null
+	 */
+	public void setRunSettings(String arguments, String workingDirectory) {
+		runArguments.setText(arguments == null ? NOT_REPORTED : arguments);
+		runWorkingDirectory.setText(workingDirectory == null ? NOT_REPORTED
+				: workingDirectory.isBlank() ? "(none given)" : workingDirectory);
 	}
 
 	/**

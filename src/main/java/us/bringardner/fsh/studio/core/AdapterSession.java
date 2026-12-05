@@ -122,6 +122,16 @@ public interface AdapterSession extends Closeable {
 	Started start(RemoteDebug how, String code, String scriptName, List<String> arguments, Collection<Breakpoint> breakpoints) throws Exception;
 
 	/**
+	 * Starts debugging as {@link #start(RemoteDebug, String, String, List, Collection)} does, a script file
+	 * there started in a working directory (a folder on the adapter's machine; blank for the adapter's own).
+	 * A script that is already waiting there is not started, so it has no working directory to give.
+	 */
+	default Started start(RemoteDebug how, String code, String scriptName, List<String> arguments, String workingDirectory,
+			Collection<Breakpoint> breakpoints) throws Exception {
+		return start(how, code, scriptName, arguments, breakpoints);
+	}
+
+	/**
 	 * The call stack of the stopped script, innermost first. Call it off the event thread: the adapter is asked.
 	 * @throws IllegalStateException if the script isn't stopped
 	 */

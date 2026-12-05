@@ -2,6 +2,15 @@
 
 ## 1.1.0 (unreleased)
 
+### Added (2026-12-05: Run Settings)
+
+- Run > Run Settings... changes the script's arguments and working directory, and saves them to a run settings file or loads them
+  from one (the format `fshdb --settings` reads). A script debugged on another machine is started with both
+  (`launch` carries `args` and `cwd`; `AdapterSession.start` has the working directory). The working directory is kept with the script's
+  other run settings, and a local Run uses it too.
+- The debug view's new Run Settings tab shows the arguments and working directory the script was started with (read-only);
+  "not reported" for a script that was already waiting for a debugger.
+
 ### Added (2026-12-04: watchpoints in Debug Remote)
 
 - The Watchpoints tab works for a script debugged on another machine: the enabled watchpoints are sent to the adapter (DAP data

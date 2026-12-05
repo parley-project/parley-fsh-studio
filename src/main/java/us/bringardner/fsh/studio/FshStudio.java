@@ -1226,6 +1226,7 @@ public class FshStudio extends JFrame  {
 		String code = ScriptText.clean(editorPane.getText());
 		String name = scriptFile != null ? scriptFile.getAbsolutePath() : "fsh";
 		List<String> args = ScriptText.splitArguments(argumentsTextField.getText());
+		final String cwd = workingDirectory;
 		List<Breakpoint> bps = new ArrayList<>(editorPane.getBreakpoints().values());
 
 		// as a debug run: the debug view and controls, the script not editable
@@ -1240,6 +1241,12 @@ public class FshStudio extends JFrame  {
 		debugControlPanel.setVisible(true);
 		debugControlPanel.setController(adapterControls);
 		debugVariablePanel.setContext(editorPane, null);
+		// (a script that waits for a debugger was started by someone else: what with, isn't said)
+		if( how.getMode() == us.bringardner.fsh.studio.core.RemoteDebug.Mode.ATTACH ) {
+			debugVariablePanel.setRunSettings(null, null);
+		} else {
+			debugVariablePanel.setRunSettings(argumentsTextField.getText(), cwd);
+		}
 		debugSession.setActive(false);
 		adapterConnecting = true;
 		int attempt = ++adapterAttempt;
@@ -1320,7 +1327,7 @@ public class FshStudio extends JFrame  {
 				ADAPTER.execute(()->{
 					us.bringardner.fsh.studio.core.AdapterSession.Started started;
 					try {
-						started = session.start(how, code, name, args, bps);
+						started = session.start(how, code, name, args, cwd, bps);
 					} catch (Exception e) {
 						SwingUtilities.invokeLater(()->{
 							// (a start that failed may have ended the session already: why is still said)
@@ -1615,6 +1622,9 @@ public class FshStudio extends JFrame  {
 		run.addSeparator();
 		run.add(StandardMenus.item("Clear Console", KeyEvent.VK_K, this::actionClearConsole));
 		run.addSeparator();
+		JMenuItem runSettings = StandardMenus.item("Run Settings...", null, this::actionRunSettings);
+		runSettings.setToolTipText("The arguments and working directory the script is started with, and a run settings file for them");
+		run.add(runSettings);
 		JMenuItem clearRunSettings = StandardMenus.item("Clear ALL Run Settings...", null, this::actionClearRunSettings);
 		clearRunSettings.setToolTipText("Forget the arguments and redirects kept for every script");
 		run.add(clearRunSettings);
@@ -1877,7 +1887,7 @@ public class FshStudio extends JFrame  {
 		// (while another machine's script is shown for a debug session, the document is still the user's own)
 		RemoteView view = remoteView;
 		return new ScriptDocument(view != null ? view.body : editorPane.getText(), new RunSettings(argumentsTextField.getText(),
-				stdInTextField.getText(), stdOutTextField.getText(), stdErrTextField.getText()));
+				stdInTextField.getText(), stdOutTextField.getText(), stdErrTextField.getText(), workingDirectory));
 	}
 
 	/** A script read from file, with its run settings (call it off the event thread: it reads the store). */
@@ -1895,6 +1905,8 @@ public class FshStudio extends JFrame  {
 	// -Xss4m
 	private long stackSize=((1024*1024));
 	private JTextField argumentsTextField;
+	/** Where the script starts (a folder on the machine it runs on), blank for its own; set in Run > Run Settings... */
+	private String workingDirectory = "";
 	private JTextField stdInTextField;
 	private JTextField stdOutTextField;
 	private JTextField stdErrTextField;
@@ -2228,6 +2240,7 @@ public class FshStudio extends JFrame  {
 				debugControlPanel.setVisible(true);
 				// a new debug run: the last one's variables go
 				debugVariablePanel.setContext(editorPane, null);
+				debugVariablePanel.setRunSettings(argumentsTextField.getText(), workingDirectory);
 			}
 			boolean selection = useSelectedCodeCheckItem.isSelected() && code.selectedCode != null;
 			// a selection runs on its own lines, so its line numbers are the script's
@@ -2236,6 +2249,7 @@ public class FshStudio extends JFrame  {
 			currentRun = new ScriptRun(selection ? ScriptText.atLine(code.selectedCode, code.selectedLine) : code.allCode, this::runFinished)
 					.scriptName(scriptFile != null ? scriptFile.getAbsolutePath() : "fsh")
 					.arguments(argumentsTextField.getText())
+					.workingDirectory(workingDirectory)
 					.redirects(stdInTextField.getText(), stdOutTextField.getText(), stdErrTextField.getText())
 					.console(outputTextArea.getStdIn(), outputTextArea.getStdOut(), outputTextArea.getStdErr())
 					.debug(debugSession)
@@ -2271,6 +2285,27 @@ public class FshStudio extends JFrame  {
 	}
 
 
+
+	/** Run > Run Settings...: the arguments and working directory, which a file can also give or keep. */
+	protected void actionRunSettings() {
+		if( runState != IdeRunstate.Idel ) {
+			JOptionPane.showMessageDialog(contentPane, "The settings can be changed when the script isn't running.", "Run Settings",
+					JOptionPane.INFORMATION_MESSAGE);
+			return;
+		}
+		RunSettings now = new RunSettings(argumentsTextField.getText(), stdInTextField.getText(), stdOutTextField.getText(),
+				stdErrTextField.getText(), workingDirectory);
+		RunSettings chosen = new RunSettingsDialog(this, scriptFile != null ? scriptFile.getAbsolutePath() : "fsh", now).choose();
+		if( chosen == null ) {
+			return;
+		}
+		argumentsTextField.setText(chosen.arguments());
+		stdInTextField.setText(chosen.stdIn());
+		stdOutTextField.setText(chosen.stdOut());
+		stdErrTextField.setText(chosen.stdErr());
+		workingDirectory = chosen.workingDirectory();
+		updateTitle();
+	}
 
 	/** Forgets the arguments and redirects kept for every script (this window's stay until saved). */
 	protected void actionClearRunSettings() {
@@ -2311,6 +2346,7 @@ public class FshStudio extends JFrame  {
 	 */
 	protected void actionClearCurrentRunSettings() {
 		argumentsTextField.setText("");
+		workingDirectory = "";
 		stdInTextField.setText("");
 		stdOutTextField.setText("");
 		stdErrTextField.setText("");
@@ -2328,6 +2364,7 @@ public class FshStudio extends JFrame  {
 	 */
 	void clearRunSettingsFields() {
 		argumentsTextField.setText("");
+		workingDirectory = "";
 		stdInTextField.setText("");
 		stdOutTextField.setText("");
 		stdErrTextField.setText("");
@@ -2354,6 +2391,7 @@ public class FshStudio extends JFrame  {
 		remoteView = null;
 		scriptFile = file;
 		argumentsTextField.setText(doc.arguments());
+		workingDirectory = doc.workingDirectory();
 		stdInTextField.setText(doc.stdIn());
 		stdOutTextField.setText(doc.stdOut());
 		stdErrTextField.setText(doc.stdErr());

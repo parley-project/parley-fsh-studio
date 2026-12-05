@@ -185,6 +185,12 @@ public final class DapSession implements AdapterSession {
 
 	@Override
 	public Started start(RemoteDebug how, String code, String scriptName, List<String> arguments, Collection<Breakpoint> breakpoints) throws Exception {
+		return start(how, code, scriptName, arguments, "", breakpoints);
+	}
+
+	@Override
+	public Started start(RemoteDebug how, String code, String scriptName, List<String> arguments, String workingDirectory,
+			Collection<Breakpoint> breakpoints) throws Exception {
 		if( started ) {
 			throw new IllegalStateException("Already started");
 		}
@@ -207,6 +213,9 @@ public final class DapSession implements AdapterSession {
 			name = how.getPath();
 			args.put("program", name);
 			args.put("args", arguments == null ? List.of() : arguments);
+			if( workingDirectory != null && !workingDirectory.isBlank() ) {
+				args.put("cwd", workingDirectory.trim());
+			}
 		}
 		// a script there stops before its first command
 		args.put("stopOnEntry", true);

@@ -88,6 +88,13 @@ longer use cleans itself up: settings not used for 180 days go, at most 500 scri
 gone. `runSettingsMaxAgeDays` and `runSettingsMaxEntries` in `Config.xml` change the limits;
 Run > Clear ALL Run Settings forgets them all.
 
+Run > Run Settings... shows the arguments and the working directory and changes them (the working
+directory is a folder on the machine the script runs on, so there is no Browse for it). A debugged
+script on another machine is started with both (DAP `launch`: `args` and `cwd`); the debug view's Run
+Settings tab shows what it was started with, and "not reported" for a script that was already waiting
+for a debugger. Save to file keeps the settings in a run settings file, Load from file takes them from
+one; `fshdb --settings FILE` reads the same file.
+
 Scripts saved by earlier versions carry them in comment lines (`#BjlIdeScriptArgs=` ...); those
 are read, and the next save moves them out of the script.
 
